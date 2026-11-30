@@ -19,7 +19,7 @@
     "typecheck": "node --check bin/glimo.mjs"
   },
   "devDependencies": {
-    "vitest": "^4.1.0"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",
