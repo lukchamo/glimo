@@ -172,28 +172,36 @@
   animation: glim-fade 380ms ease-out;
 }
 .glim__fade[data-from="idle"] {
-  background: var(--glim-c-idle);
+  --glim-fade: var(--glim-c-idle);
+  background: var(--glim-fade);
 }
 .glim__fade[data-from="thinking"] {
-  background: var(--glim-c-thinking);
+  --glim-fade: var(--glim-c-thinking);
+  background: var(--glim-fade);
 }
 .glim__fade[data-from="working"] {
-  background: var(--glim-c-working);
+  --glim-fade: var(--glim-c-working);
+  background: var(--glim-fade);
 }
 .glim__fade[data-from="waiting"] {
-  background: var(--glim-c-waiting);
+  --glim-fade: var(--glim-c-waiting);
+  background: var(--glim-fade);
 }
 .glim__fade[data-from="blocked"] {
-  background: var(--glim-c-blocked);
+  --glim-fade: var(--glim-c-blocked);
+  background: var(--glim-fade);
 }
 .glim__fade[data-from="done"] {
-  background: var(--glim-c-done);
+  --glim-fade: var(--glim-c-done);
+  background: var(--glim-fade);
 }
 .glim__fade[data-from="tired"] {
-  background: var(--glim-c-tired);
+  --glim-fade: var(--glim-c-tired);
+  background: var(--glim-fade);
 }
 .glim__fade[data-from="sleeping"] {
-  background: var(--glim-c-sleeping);
+  --glim-fade: var(--glim-c-sleeping);
+  background: var(--glim-fade);
 }
 
 .glim__face {
@@ -521,6 +529,531 @@
   animation: glim-low 1.5s steps(2, jump-none) infinite;
 }
 
+/* ---------- Avatars: other characters that carry the same face ---------- */
+
+/*
+ * An avatar swaps the glim's round body for its own silhouette (an SVG in .glim__body).
+ * Eyes, colour and signal stay exactly as in the glim: the state reads the same on every
+ * avatar. The silhouette has its own element, .glim__shape, which owns `rotate` and
+ * `scale` for the avatar's signature motion; breathing stays on .glim__body.
+ */
+.glim[data-avatar] .glim__body,
+.glim[data-avatar][data-state="idle"]:not([data-custom-body]) .glim__body {
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.glim[data-avatar] .glim__fade {
+  background: none;
+  box-shadow: none;
+}
+
+.glim__shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.glim__shape-edge {
+  fill: rgb(21 23 58 / 0.14);
+}
+.glim__shape-fill {
+  fill: var(--glim-body);
+}
+.glim__shape-fade {
+  fill: var(--glim-fade);
+}
+/* A white avatar needs an outline to exist on a white shelf, like the glim. */
+.glim[data-state="idle"]:not([data-custom-body]) .glim__shape-edge {
+  stroke: rgb(21 23 58 / 0.2);
+  stroke-width: 1.4;
+}
+
+/* Star: drive. Its points lean into the work; when it finishes it turns one point ahead. */
+.glim[data-avatar="star"] .glim__body {
+  left: 0.02em;
+  width: 0.88em;
+  height: 0.88em;
+}
+.glim[data-avatar="star"] .glim__face {
+  top: 48%;
+  gap: 0.13em;
+}
+.glim[data-avatar="star"] .glim__face[data-eyes="big"] {
+  gap: 0.06em;
+}
+.glim[data-avatar="star"] .glim__shape {
+  transform-origin: 50% 55%;
+}
+/* Out of energy: the star loses its drive and tips over a little. Static, not motion. */
+.glim[data-avatar="star"][data-state="tired"] .glim__shape {
+  rotate: 9deg;
+}
+
+.glim[data-alive][data-avatar="star"]:is([data-state="idle"], [data-state="thinking"])
+  .glim__shape {
+  animation: glim-star-sway 5.6s ease-in-out var(--glim-breathe-delay) infinite alternate;
+}
+/* Waiting: the points lag behind the hop and catch up on landing (follow-through). */
+.glim[data-alive][data-avatar="star"][data-state="waiting"] .glim__shape {
+  animation: glim-star-follow 2.8s var(--glim-breathe-delay) infinite;
+}
+
+/*
+ * Lighthouse: watch. Its beam sweeps from one side to the other (a scale through zero reads
+ * as a turn), fast while it works and slow while it waits for work. Waiting, the lamp
+ * pulses at you; blocked or asleep, it goes dark. The tower wears the state colour.
+ */
+.glim[data-avatar="lighthouse"] .glim__body {
+  left: 0.02em;
+  width: 0.88em;
+  height: 0.88em;
+}
+.glim[data-avatar="lighthouse"] .glim__face {
+  top: 59%;
+  gap: 0.1em;
+}
+.glim[data-avatar="lighthouse"] .glim__face[data-eyes="big"] {
+  gap: 0.05em;
+}
+.glim__stripe {
+  fill: #fff;
+  opacity: 0.42;
+}
+.glim[data-state="idle"] .glim__stripe {
+  fill: #15173a;
+  opacity: 0.08;
+}
+.glim__glass {
+  fill: #fff6d6;
+  stroke: color-mix(in srgb, var(--glim-body) 45%, #15173a);
+  stroke-width: 1.4;
+}
+.glim__mullion {
+  fill: none;
+  stroke: color-mix(in srgb, var(--glim-body) 45%, #15173a);
+  stroke-width: 1.2;
+}
+.glim__roof {
+  fill: color-mix(in srgb, var(--glim-body) 45%, #15173a);
+}
+.glim__lamp {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  fill: #ffd25e;
+}
+.glim__beam {
+  transform-box: view-box;
+  transform-origin: 50px 23.5px;
+  opacity: 0.8;
+}
+.glim[data-state="thinking"] .glim__beam,
+.glim[data-state="tired"] .glim__beam {
+  opacity: 0.35;
+}
+.glim[data-state="waiting"] .glim__beam,
+.glim[data-state="blocked"] .glim__beam,
+.glim[data-state="sleeping"] .glim__beam {
+  opacity: 0;
+}
+.glim[data-state="blocked"] .glim__lamp,
+.glim[data-state="sleeping"] .glim__lamp {
+  opacity: 0.2;
+}
+.glim[data-alive][data-avatar="lighthouse"] .glim__beam {
+  animation: glim-beam-sweep 7s ease-in-out var(--glim-breathe-delay) infinite;
+}
+.glim[data-alive][data-avatar="lighthouse"][data-state="thinking"] .glim__beam {
+  animation-duration: 11s;
+}
+.glim[data-alive][data-avatar="lighthouse"][data-state="working"] .glim__beam {
+  animation-duration: 2.6s;
+}
+.glim[data-alive][data-avatar="lighthouse"][data-state="done"] .glim__beam {
+  animation-duration: 4.2s;
+}
+.glim[data-alive][data-avatar="lighthouse"][data-state="tired"] .glim__beam {
+  animation:
+    glim-beam-sweep 12s ease-in-out var(--glim-breathe-delay) infinite,
+    glim-beam-flicker 3.4s steps(1) var(--glim-blink-delay) infinite;
+}
+.glim[data-alive][data-avatar="lighthouse"][data-state="waiting"] .glim__lamp {
+  animation: glim-lamp-pulse 1.4s ease-in-out infinite;
+}
+.glim[data-alive][data-avatar="lighthouse"][data-state="done"] .glim__lamp {
+  animation: glim-lamp-flash 3.2s cubic-bezier(0.23, 1, 0.32, 1) var(--glim-breathe-delay) infinite;
+}
+
+/*
+ * Person: someone on your team, modelled on a clay figure and drawn piece by piece
+ * (person.tsx). Each piece owns one motion, so they never fight:
+ *   · .glim__head   rotate/translate → tilts and nods on its own, pivoting on the neck
+ *   · .glim__gaze   translate        → the irises (written by life.ts)
+ *   · .glim__lid    scale            → blink, squint, close; hangs at --glim-lid-open
+ *   · .glim__yawn   scale/opacity    → the yawn, only when tired
+ * The state colour goes on the T-shirt; skin and hair keep their own colours.
+ */
+.glim[data-avatar="person"] .glim__body {
+  left: 0.04em;
+  width: 0.92em;
+  height: 0.92em;
+}
+.glim__person .glim__shirt-hi {
+  stop-color: color-mix(in srgb, var(--glim-body) 50%, #fff);
+}
+.glim__person .glim__shirt-mid {
+  stop-color: var(--glim-body);
+}
+.glim__person .glim__shirt-lo {
+  stop-color: color-mix(in srgb, var(--glim-body) 70%, #15173a);
+}
+.glim[data-state="idle"] .glim__person .glim__shirt-mid {
+  stop-color: #f1ece6;
+}
+.glim[data-state="idle"] .glim__person .glim__shirt-lo {
+  stop-color: #cfc8c1;
+}
+.glim__person-shirt {
+  stroke: rgb(21 23 58 / 0.12);
+  stroke-width: 0.6;
+}
+.glim__person-fold {
+  fill: none;
+  stroke: rgb(21 23 58 / 0.08);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.glim__person-collar {
+  stroke: rgb(21 23 58 / 0.12);
+  stroke-width: 0.6;
+}
+.glim__person-neckline {
+  fill: none;
+  stroke: rgb(90 45 30 / 0.3);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+.glim__ear-fold {
+  fill: none;
+  stroke: #b56d4e;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.glim__eye-rim {
+  fill: none;
+  stroke: #8a4a33;
+  stroke-width: 0.7;
+  opacity: 0.45;
+}
+.glim__lid-line {
+  fill: none;
+  stroke: #4a2a1c;
+  stroke-width: 1;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.glim__nose-bridge {
+  fill: none;
+  stroke: #c07a5a;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.3;
+}
+.glim__brow {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.glim__lip {
+  fill: none;
+  stroke: #9c4a3a;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+.glim__mouth-in {
+  fill: #6e2620;
+}
+.glim__tongue {
+  fill: #e07b74;
+}
+.glim__teeth {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.glim__hair-groove {
+  fill: none;
+  stroke: #1e0f09;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+.glim__hair-shine {
+  fill: none;
+  stroke: #ffe1cd;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.14;
+}
+
+/* The head pivots on the neck. */
+.glim__head {
+  transform-box: view-box;
+  transform-origin: 50px 80px;
+}
+.glim[data-state="thinking"] .glim__head {
+  rotate: 4deg;
+}
+.glim[data-state="tired"] .glim__head {
+  rotate: 4deg;
+  translate: 0 1px;
+}
+.glim[data-state="sleeping"] .glim__head {
+  rotate: 8deg;
+  translate: 0 2px;
+}
+/* Idle: the head is never quite still; it tilts a little one way, then the other. */
+.glim[data-alive][data-state="idle"] .glim__head {
+  animation: glim-head-sway calc(var(--glim-breathe) * 1.5) ease-in-out var(--glim-breathe-delay)
+    infinite alternate;
+}
+/* Working: small nods, like someone typing. */
+.glim[data-alive][data-state="working"] .glim__head {
+  animation: glim-head-type 0.7s ease-in-out var(--glim-breathe-delay) infinite alternate;
+}
+/* Done: a happy wobble. */
+.glim[data-alive][data-state="done"] .glim__head {
+  animation: glim-head-happy 1.9s ease-in-out var(--glim-breathe-delay) infinite alternate;
+}
+
+/* Eyelids: they hang from the top of the eye at --glim-lid-open (0 open, 1 shut). */
+.glim__lid {
+  --glim-lid-open: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  scale: 1 var(--glim-lid-open);
+}
+.glim[data-state="working"] .glim__lid {
+  --glim-lid-open: 0.2;
+}
+.glim[data-state="blocked"] .glim__lid {
+  --glim-lid-open: 0.1;
+}
+.glim[data-state="done"] .glim__lid {
+  --glim-lid-open: 0.42;
+}
+.glim[data-state="tired"] .glim__lid {
+  --glim-lid-open: 0.5;
+}
+.glim[data-state="sleeping"] .glim__lid {
+  --glim-lid-open: 1;
+}
+.glim[data-alive] .glim__lid {
+  animation: glim-lid-blink var(--glim-blink) ease-in-out var(--glim-blink-delay) infinite;
+}
+.glim[data-alive][data-blink="double"] .glim__lid {
+  animation-name: glim-lid-blink-double;
+}
+.glim[data-alive][data-state="sleeping"] .glim__lid {
+  animation: none;
+}
+
+/* Yawn: when tired, now and then the mouth opens wide and the eyes close with it. */
+.glim__yawn {
+  transform-box: fill-box;
+  transform-origin: 50% 15%;
+  scale: 0.4 0.1;
+  opacity: 0;
+}
+.glim[data-alive][data-state="tired"] .glim__yawn {
+  animation: glim-yawn calc(var(--glim-breathe) * 2.6) ease-in-out var(--glim-breathe-delay)
+    infinite;
+}
+.glim[data-alive][data-state="tired"] .glim__lid {
+  animation: glim-lid-yawn calc(var(--glim-breathe) * 2.6) ease-in-out var(--glim-breathe-delay)
+    infinite;
+}
+
+/*
+ * Person tasks: what it is doing right now (tasks.ts), only while it thinks or works.
+ * Each prop has one small motion that says the task again; with motion off the prop stays.
+ */
+.glim__sleeve {
+  stroke: rgb(21 23 58 / 0.12);
+  stroke-width: 0.6;
+}
+.glim__knuckle {
+  fill: none;
+  stroke: #b56d4e;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.glim__think-hand {
+  transform-box: fill-box;
+  transform-origin: 70% 100%;
+}
+.glim__lens {
+  transform-box: view-box;
+  transform-origin: 77px 59px;
+}
+.glim__lens-glass {
+  fill: rgb(214 236 255 / 0.28);
+  stroke: #3b3f6b;
+  stroke-width: 2.2;
+}
+.glim__lens-handle {
+  fill: none;
+  stroke: #6b4632;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.glim__lens-glint {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.glim__phone-body {
+  fill: #2b2f55;
+  stroke: #15173a;
+  stroke-width: 0.6;
+}
+.glim__wave {
+  fill: none;
+  stroke: #15173a;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+.glim__paper {
+  fill: #fffdf7;
+  stroke: rgb(21 23 58 / 0.18);
+  stroke-width: 0.6;
+}
+.glim__paper-line {
+  fill: none;
+  stroke: #c9cde6;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+.glim__pencil {
+  transform-box: view-box;
+  transform-origin: 50px 94px;
+}
+.glim__pencil-body {
+  fill: #ffc93c;
+  stroke: #c78f12;
+  stroke-width: 0.4;
+}
+.glim__pencil-tip {
+  fill: #3b2a20;
+}
+.glim__laptop {
+  fill: #cfd3df;
+  stroke: rgb(21 23 58 / 0.18);
+  stroke-width: 0.6;
+}
+.glim__laptop-base {
+  fill: #b4b8c8;
+}
+.glim__laptop-logo {
+  fill: #fff;
+  opacity: 0.85;
+}
+.glim__screen-glow {
+  fill: #bfe3ff;
+  opacity: 0.22;
+}
+.glim__typing {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.glim[data-alive] .glim__think-hand {
+  animation: glim-think-tap 2.4s ease-in-out infinite;
+}
+.glim[data-alive] .glim__lens {
+  animation: glim-search 2.8s ease-in-out infinite alternate;
+}
+.glim[data-alive] .glim__pencil {
+  animation: glim-write 1.8s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+}
+.glim[data-alive] .glim__typing {
+  animation: glim-type 0.36s ease-in-out infinite alternate;
+}
+.glim[data-alive] .glim__typing + .glim__typing {
+  animation-delay: 0.18s;
+}
+.glim[data-alive] .glim__wave {
+  animation: glim-wave 1.3s ease-out infinite;
+}
+.glim[data-alive] .glim__wave + .glim__wave {
+  animation-delay: 0.22s;
+}
+
+/*
+ * Contact shadow on the floor. It stays on the ground while the avatar moves, so a hop
+ * reads as a real jump: the shadow shrinks and fades when the body is in the air.
+ * It lives outside .glim__actor and is timed with the same duration and delay.
+ */
+.glim__ground {
+  position: absolute;
+  left: 0.13em;
+  bottom: -0.025em;
+  width: 0.66em;
+  height: 0.06em;
+  border-radius: 50%;
+  background: rgb(21 23 58 / 0.12);
+  transform-origin: 50% 50%;
+}
+.glim-on-dark .glim__ground,
+.glim.glim-on-dark .glim__ground {
+  background: rgb(0 0 0 / 0.28);
+}
+.glim[data-alive][data-state="waiting"] .glim__ground {
+  animation: glim-ground-hop 2.8s var(--glim-breathe-delay) infinite;
+}
+.glim[data-alive][data-state="done"] .glim__ground {
+  animation: glim-ground-joy 1.9s ease-in-out var(--glim-breathe-delay) infinite;
+}
+
+/*
+ * Star spark: now and then a glint lights its top point. Rare and seeded (it follows the
+ * blink rhythm, which differs per agent), so a team of stars never glints in sync.
+ * Only in states with drive; hidden by default, so with motion off it never shows.
+ */
+.glim__spark {
+  position: absolute;
+  left: calc(50% - 0.07em);
+  top: 0.01em;
+  width: 0.14em;
+  height: 0.14em;
+  opacity: 0;
+  background: #ffffff;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  pointer-events: none;
+}
+.glim[data-alive][data-avatar="star"]:is(
+    [data-state="idle"],
+    [data-state="thinking"],
+    [data-state="working"],
+    [data-state="done"]
+  )
+  .glim__spark {
+  animation: glim-spark calc(var(--glim-blink) * 2.2) cubic-bezier(0.23, 1, 0.32, 1)
+    var(--glim-blink-delay) infinite;
+}
+.glim[data-alive][data-avatar="star"][data-state="working"] .glim__shape {
+  animation: glim-star-push 1.28s cubic-bezier(0.23, 1, 0.32, 1) var(--glim-breathe-delay) infinite;
+}
+.glim[data-alive][data-avatar="star"][data-state="done"] .glim__shape {
+  animation: glim-star-turn 3.8s cubic-bezier(0.77, 0, 0.175, 1) var(--glim-breathe-delay) infinite;
+}
+
 /* Off-screen: stop spending frames (attribute set by life.ts). */
 .glim[data-offscreen],
 .glim[data-offscreen] *,
@@ -751,6 +1284,336 @@
   }
   to {
     opacity: 0.25;
+  }
+}
+
+/* Star: a slow, light sway, like a star that is never quite still. */
+@keyframes glim-star-sway {
+  from {
+    rotate: -4deg;
+  }
+  to {
+    rotate: 4deg;
+  }
+}
+
+/* Star working: its points stretch out in short pushes, then settle. */
+@keyframes glim-star-push {
+  0%,
+  100% {
+    scale: 1;
+  }
+  22% {
+    scale: 1.06;
+  }
+  60% {
+    scale: 0.99;
+  }
+}
+
+/* Star done: it turns exactly one point (72°), so the loop restarts from the same pose. */
+@keyframes glim-star-turn {
+  0% {
+    rotate: 0deg;
+  }
+  28%,
+  100% {
+    rotate: 72deg;
+  }
+}
+
+/* Star waiting: timed with glim-hop. Lean back on take-off, overshoot on landing, settle. */
+@keyframes glim-star-follow {
+  0%,
+  4%,
+  34%,
+  100% {
+    rotate: 0deg;
+  }
+  13% {
+    rotate: -7deg;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  21% {
+    rotate: 5deg;
+    animation-timing-function: ease-out;
+  }
+  27% {
+    rotate: -2deg;
+  }
+}
+
+/* Ground shadow under a hop (timed with glim-hop): smaller and lighter in the air. */
+@keyframes glim-ground-hop {
+  0%,
+  34%,
+  100% {
+    scale: 1 1;
+    opacity: 1;
+  }
+  4% {
+    scale: 1.08 1;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  13% {
+    scale: 0.7 0.8;
+    opacity: 0.45;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  21% {
+    scale: 1.1 1;
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  27% {
+    scale: 0.94 1;
+    opacity: 0.85;
+  }
+}
+
+/* Ground shadow under the done bounce (timed with glim-joy). */
+@keyframes glim-ground-joy {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+  50% {
+    scale: 0.88;
+    opacity: 0.7;
+  }
+}
+
+/* Star spark: off most of the cycle, a quick glint that turns as it fades. */
+@keyframes glim-spark {
+  0%,
+  100% {
+    opacity: 0;
+    scale: 0.4;
+    rotate: 0deg;
+  }
+  3% {
+    opacity: 1;
+    scale: 1;
+  }
+  9% {
+    opacity: 0;
+    scale: 0.6;
+    rotate: 90deg;
+  }
+}
+
+/*
+ * Lighthouse beam: it narrows to nothing as it swings past the lamp and opens on the other
+ * side, which reads as a light turning around the tower. Never quite 0, so it never pops.
+ */
+@keyframes glim-head-sway {
+  from {
+    rotate: -2deg;
+  }
+  to {
+    rotate: 2deg;
+  }
+}
+@keyframes glim-head-type {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 1.2px;
+  }
+}
+@keyframes glim-head-happy {
+  from {
+    rotate: -3deg;
+  }
+  to {
+    rotate: 3deg;
+  }
+}
+@keyframes glim-lid-blink {
+  0%,
+  3.2%,
+  100% {
+    scale: 1 var(--glim-lid-open);
+  }
+  1.2% {
+    scale: 1 1;
+  }
+}
+@keyframes glim-lid-blink-double {
+  0%,
+  3%,
+  6%,
+  100% {
+    scale: 1 var(--glim-lid-open);
+  }
+  1.2%,
+  4.2% {
+    scale: 1 1;
+  }
+}
+@keyframes glim-yawn {
+  0%,
+  58%,
+  100% {
+    scale: 0.4 0.1;
+    opacity: 0;
+  }
+  61% {
+    scale: 0.5 0.3;
+    opacity: 1;
+  }
+  68%,
+  77% {
+    scale: 1 1;
+    opacity: 1;
+  }
+  84% {
+    scale: 0.55 0.3;
+    opacity: 1;
+  }
+  87% {
+    scale: 0.4 0.1;
+    opacity: 0;
+  }
+}
+@keyframes glim-lid-yawn {
+  0%,
+  20%,
+  23%,
+  58%,
+  88%,
+  100% {
+    scale: 1 var(--glim-lid-open);
+  }
+  21.5%,
+  66%,
+  80% {
+    scale: 1 1;
+  }
+}
+
+/* Lighthouse: the beam turns from one side to the other and back. */
+@keyframes glim-beam-sweep {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  50% {
+    scale: -1 1;
+  }
+}
+/* Lighthouse out of energy: the light cuts out now and then. */
+@keyframes glim-beam-flicker {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 0.08;
+  }
+  46% {
+    opacity: 0.35;
+  }
+  52% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 0.35;
+  }
+}
+/* Lighthouse waiting: the lamp pulses at you. */
+@keyframes glim-lamp-pulse {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.45;
+  }
+}
+/* Lighthouse done: two quick flashes, then calm. */
+@keyframes glim-lamp-flash {
+  0%,
+  12%,
+  24%,
+  100% {
+    scale: 1;
+  }
+  6%,
+  18% {
+    scale: 1.55;
+  }
+}
+
+/* Thinking with the hand on the chin: now and then the finger taps the cheek. */
+@keyframes glim-think-tap {
+  0%,
+  60%,
+  100% {
+    rotate: 0deg;
+  }
+  68%,
+  84% {
+    rotate: -5deg;
+  }
+  76% {
+    rotate: 0deg;
+  }
+}
+/* Searching: the magnifier goes over the page, a little to each side. */
+@keyframes glim-search {
+  from {
+    translate: 0 0;
+    rotate: -4deg;
+  }
+  to {
+    translate: -3px 2px;
+    rotate: 5deg;
+  }
+}
+/* Writing: the pencil runs along the line in small strokes, then goes back. */
+@keyframes glim-write {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  15% {
+    translate: 2px 0.6px;
+  }
+  30% {
+    translate: 4px 0;
+  }
+  45% {
+    translate: 6px 0.6px;
+  }
+  60% {
+    translate: 8px 0;
+  }
+}
+/* Coding: the hands tap the keys. */
+@keyframes glim-type {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -1.4px;
+  }
+}
+/* On a call: the voice leaves the mouth in small waves. */
+@keyframes glim-wave {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    translate: -2px 0;
   }
 }
 

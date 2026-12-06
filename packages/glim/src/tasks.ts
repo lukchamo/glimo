@@ -1,0 +1,62 @@
+// Tasks: what the agent is doing right now, shown as a gesture (pencil and paper, a magnifier,
+// a hand on the chin...). Only for the moment: a task describes the current status and is
+// replaced by the next one, nothing is kept. It never comes from the conversation itself:
+// either the agent says it, or it follows from the tools the agent reports.
+
+import type { GlimoStatus, GlimState } from '@glimo/spec';
+
+export type GlimTask =
+  /** You asked it something: it thinks the answer through, hand on the chin. */
+  | 'think'
+  /** Writing an email, a message or a document: pencil and paper. */
+  | 'write'
+  /** Looking something up on the web: a magnifier. */
+  | 'search'
+  /** Writing code: a laptop. */
+  | 'code'
+  /** On a call: phone at the ear. */
+  | 'call';
+
+export const TASKS: readonly GlimTask[] = ['think', 'write', 'search', 'code', 'call'];
+
+/** A task only shows while the agent is busy; in any other state the state says it all. */
+const BUSY: ReadonlySet<GlimState> = new Set(['thinking', 'working']);
+
+export function showsTask(state: GlimState): boolean {
+  return BUSY.has(state);
+}
+
+/** Words in a tool name that tell what the agent is doing with it. First match wins. */
+const TOOL_HINTS: ReadonlyArray<readonly [GlimTask, readonly string[]]> = [
+  ['call', ['phone', 'call', 'voice', 'twilio', 'zoom', 'meet', 'teams']],
+  ['code', ['github', 'gitlab', 'git', 'code', 'terminal', 'shell', 'bash', 'docker', 'cursor']],
+  ['search', ['browser', 'web', 'search', 'google', 'bing', 'fetch', 'crawl', 'perplexity']],
+  [
+    'write',
+    ['mail', 'outlook', 'docs', 'doc', 'notion', 'word', 'slack', 'whatsapp', 'message', 'write'],
+  ],
+];
+
+/** The task a tool name points to, or null when the name says nothing. */
+export function taskFromTool(tool: string): GlimTask | null {
+  const name = tool.toLowerCase();
+  for (const [task, hints] of TOOL_HINTS) {
+    if (hints.some((hint) => name.includes(hint))) return task;
+  }
+  return null;
+}
+
+/**
+ * The task for a status, or null. Pure, so the vitrina can call it on every update.
+ * The newest tool (the last one in the list) wins; thinking with no telling tool means it is
+ * working out an answer.
+ */
+export function taskFromStatus(status: Pick<GlimoStatus, 'state' | 'tools'>): GlimTask | null {
+  if (!showsTask(status.state)) return null;
+  const tools = status.tools ?? [];
+  for (let i = tools.length - 1; i >= 0; i--) {
+    const task = taskFromTool(tools[i] as string);
+    if (task) return task;
+  }
+  return status.state === 'thinking' ? 'think' : null;
+}

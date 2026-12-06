@@ -1,4 +1,4 @@
-export { EYES, type EyeKind, Glim, type GlimProps } from './Glim.js';
+export { AVATARS, type Avatar, EYES, type EyeKind, Glim, type GlimProps } from './Glim.js';
 export {
   GAZE_AMPLITUDE,
   gazeOffset,
@@ -8,4 +8,11 @@ export {
   motionPaused,
   setMotionPaused,
 } from './life.js';
+export {
+  REACTIONS,
+  type Reaction,
+  reactionBetween,
+  reactionToAction,
+} from './reactions.js';
 export { hash, prng, type Rhythm, rhythmFor } from './seed.js';
+export { type GlimTask, showsTask, TASKS, taskFromStatus, taskFromTool } from './tasks.js';
