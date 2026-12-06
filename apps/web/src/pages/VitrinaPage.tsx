@@ -11,6 +11,7 @@ import {
   urgencyOf,
 } from '@glimo/spec';
 import { useEffect, useMemo, useState } from 'react';
+import { FloatingGlim } from '../components/Floating';
 import { Link, Logo } from '../components/ui';
 import { AgentPanel, Vitrina, type World } from '../components/Vitrina';
 import { keyFor, rememberKey, sendAction } from '../lib/api';
@@ -152,6 +153,8 @@ export default function VitrinaPage({ path }: { path: string }) {
             glimSize={wide ? 76 : 56}
             label={copy.hero.vitrinaTitle}
           />
+
+          <FloatingGlim agent={current} />
 
           <AgentPanel agent={current} canAct={key !== null} onAct={onAct} variant="sheet" />
 

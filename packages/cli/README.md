@@ -13,7 +13,12 @@ npx glimo status sales waiting "Wants to send 12 emails" --action approve:"Appro
 npx glimo wait sales          # prints the person's decision as JSON
 npx glimo demo                # a sample team, alive
 npx glimo mcp                 # stdio MCP server for clients without HTTP transport
+npx glimo connect claude      # show Claude Code on the vitrina while you work
 ```
+
+## Claude Code, live and without tokens
+
+`glimo connect claude` adds hooks to `.claude/settings.local.json` (personal, not committed). Claude Code then tells the vitrina each moment of its work: thinking, reading, editing, running a command, searching the web, waiting for you, done. The model spends no tokens on it, and only the moment and the kind of tool travel: never your prompt, files, commands or answers. Undo it with `glimo connect claude --remove`.
 
 States: `idle`, `thinking`, `working`, `waiting`, `blocked`, `done`, `tired`, `sleeping`.
 

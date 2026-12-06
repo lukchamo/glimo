@@ -7,6 +7,7 @@
 //   npx glimo demo                         bring a sample team to life
 //   npx glimo open                         print the address of your vitrina
 //   npx glimo mcp                          stdio MCP server (for clients without HTTP transport)
+//   npx glimo connect claude               show Claude Code on the vitrina through its hooks
 
 import { spawn } from 'node:child_process';
 import {
@@ -31,12 +32,15 @@ Usage
   glimo init [--url <base>] [--no-open]     Create a vitrina and save it in .glimo/config.json
   glimo status <agent> <state> [say…]       Show an agent's status
         [--name <display name>] [--reason <asp value>]
-        [--action <id>:<label>[:sensitive]]…
+        [--action <id>:<label>[:sensitive]]… [--tool <name>]…
   glimo wait <agent> [--seconds <0-20>]     Wait for the person's decision (prints JSON)
   glimo remove <agent>                      Take an agent off the vitrina
   glimo demo                                Bring a sample team to life (Ctrl+C to stop)
   glimo open                                Print the address of your vitrina
   glimo mcp                                 Run a stdio MCP server for this vitrina
+  glimo connect claude [--remove]           Show Claude Code on this vitrina while you work
+        [--agent <id>] [--locale en|es]     (hooks: no tokens, no conversation text)
+  glimo hook                                Called by those hooks (reads the event on stdin)
 
 States
   ${STATES.join(', ')}
@@ -94,13 +98,157 @@ export function buildStatus(agent, state, say, flags = {}) {
     throw new Error(`"${state}" is not a state. Use one of: ${STATES.join(', ')}`);
   }
   const actions = flags.action ? [].concat(flags.action).map(parseAction) : undefined;
+  const tools = flags.tool ? [].concat(flags.tool).map(String) : undefined;
   return {
     agent: { id: agent, name: typeof flags.name === 'string' ? flags.name : agent },
     state,
     ...(say ? { say } : {}),
     ...(typeof flags.reason === 'string' ? { reason: flags.reason } : {}),
     ...(actions ? { actions } : {}),
+    ...(tools ? { tools } : {}),
   };
+}
+
+// ---------- Claude Code hooks ----------
+//
+// Claude Code runs a command on each moment of its work (hooks). "glimo hook" turns that
+// moment into a status, so the vitrina follows Claude without the model spending a token.
+// Only the moment and the tool's kind travel: never the prompt, a file, a command or an answer.
+
+const HOOK_SAY = {
+  en: {
+    start: 'Ready when you are',
+    prompt: 'Thinking about what you asked',
+    read: 'Reading the code',
+    edit: 'Editing files',
+    run: 'Running a command',
+    web: 'Looking it up on the web',
+    helper: 'Handing part of it to a helper',
+    question: 'Has a question for you',
+    plan: 'Wants your OK on a plan',
+    tool: 'Working',
+    waiting: 'Waiting for you',
+    stop: 'Done, your turn',
+    compact: 'Tidying up its memory',
+    end: 'Session closed',
+  },
+  es: {
+    start: 'Listo cuando quieras',
+    prompt: 'Pensando en lo que pediste',
+    read: 'Leyendo el código',
+    edit: 'Editando archivos',
+    run: 'Ejecutando un comando',
+    web: 'Buscando en internet',
+    helper: 'Le pasó una parte a un ayudante',
+    question: 'Tiene una pregunta para ti',
+    plan: 'Quiere tu visto bueno a un plan',
+    tool: 'Trabajando',
+    waiting: 'Te espera',
+    stop: 'Terminó, te toca',
+    compact: 'Ordenando su memoria',
+    end: 'Sesión cerrada',
+  },
+};
+
+/**
+ * Claude Code tool → [kind of work, tool name for the vitrina]. The tool name is what the
+ * glim reads to pick a gesture (see @glimo/glim tasks.ts): terminal and code → code, web → search.
+ */
+const CLAUDE_TOOLS = {
+  Bash: ['run', 'terminal'],
+  PowerShell: ['run', 'terminal'],
+  Read: ['read', 'code-reader'],
+  Grep: ['read', 'code-search'],
+  Glob: ['read', 'code-search'],
+  LS: ['read', 'code-reader'],
+  Edit: ['edit', 'code-editor'],
+  MultiEdit: ['edit', 'code-editor'],
+  Write: ['edit', 'code-editor'],
+  NotebookEdit: ['edit', 'code-editor'],
+  WebSearch: ['web', 'web-search'],
+  WebFetch: ['web', 'web-fetch'],
+  Task: ['helper', 'subagent'],
+  Agent: ['helper', 'subagent'],
+};
+
+/** MCP tools arrive as mcp__<server>__<tool>: keep the server, it says what the tool is for. */
+function mcpToolName(name) {
+  const parts = name.split('__');
+  return parts.length >= 3 ? parts.slice(1, -1).join('-').slice(0, 64) : name.slice(0, 64);
+}
+
+/** The status a Claude Code hook event deserves, or null to leave the vitrina as it is. */
+export function claudeHookStatus(event, { agent = 'claude-code', locale = 'en' } = {}) {
+  const say = HOOK_SAY[locale] ?? HOOK_SAY.en;
+  const base = { agent: { id: agent, name: 'Claude Code' } };
+  const name = typeof event?.tool_name === 'string' ? event.tool_name : '';
+  switch (event?.hook_event_name) {
+    case 'SessionStart':
+      return { ...base, state: 'idle', say: say.start };
+    case 'UserPromptSubmit':
+      return { ...base, state: 'thinking', say: say.prompt };
+    case 'PreToolUse': {
+      if (name === 'AskUserQuestion') return { ...base, state: 'waiting', say: say.question };
+      if (name === 'ExitPlanMode') return { ...base, state: 'waiting', say: say.plan };
+      const known = CLAUDE_TOOLS[name];
+      const tool = known ? known[1] : name.startsWith('mcp__') ? mcpToolName(name) : name;
+      return {
+        ...base,
+        state: 'working',
+        say: say[known?.[0] ?? 'tool'],
+        ...(tool ? { tools: [tool.slice(0, 64)] } : {}),
+      };
+    }
+    case 'Notification':
+      return { ...base, state: 'waiting', say: say.waiting };
+    case 'Stop':
+      return { ...base, state: 'done', say: say.stop };
+    case 'PreCompact':
+      return { ...base, state: 'tired', say: say.compact };
+    case 'SessionEnd':
+      return { ...base, state: 'sleeping', say: say.end };
+    default:
+      return null;
+  }
+}
+
+/** The hook events glimo listens to, and the matcher each one needs. */
+const HOOK_EVENTS = {
+  SessionStart: undefined,
+  UserPromptSubmit: undefined,
+  PreToolUse: '*',
+  Notification: undefined,
+  Stop: undefined,
+  PreCompact: undefined,
+  SessionEnd: undefined,
+};
+
+const isGlimoHook = (entry) =>
+  entry?.hooks?.some(
+    (hook) =>
+      typeof hook.command === 'string' &&
+      hook.command.includes('glimo') &&
+      hook.command.includes(' hook'),
+  );
+
+/** Adds glimo's hooks to Claude Code settings (or takes them out). Keeps everything else. */
+export function withClaudeHooks(settings, command, { remove = false } = {}) {
+  const next = { ...settings, hooks: { ...(settings?.hooks ?? {}) } };
+  for (const [eventName, matcher] of Object.entries(HOOK_EVENTS)) {
+    const others = (next.hooks[eventName] ?? []).filter((entry) => !isGlimoHook(entry));
+    if (remove) {
+      if (others.length > 0) next.hooks[eventName] = others;
+      else delete next.hooks[eventName];
+      continue;
+    }
+    const entry = {
+      ...(matcher ? { matcher } : {}),
+      hooks: [{ type: 'command', command, timeout: 5 }],
+    };
+    next.hooks[eventName] = [...others, entry];
+  }
+  if (Object.keys(next.hooks).length === 0) delete next.hooks;
+  return next;
 }
 
 // ---------- configuration ----------
@@ -302,6 +450,58 @@ async function demo(out) {
   }
 }
 
+/** Reads a Claude Code hook event on stdin and shows it. Never fails and never blocks Claude. */
+async function hook(flags) {
+  try {
+    let input = '';
+    for await (const chunk of process.stdin) input += chunk;
+    const config = loadConfig();
+    const body = claudeHookStatus(JSON.parse(input || '{}'), {
+      agent: typeof flags.agent === 'string' ? flags.agent : undefined,
+      locale: typeof flags.locale === 'string' ? flags.locale : undefined,
+    });
+    if (!body) return 0;
+    await Promise.race([
+      call(config, `/api/vitrinas/${config.id}/status`, { method: 'POST', body }),
+      new Promise((done) => setTimeout(done, 3000)),
+    ]);
+  } catch {
+    // No vitrina, no network, a strange event: Claude goes on, the vitrina just misses one.
+  }
+  return 0;
+}
+
+/** Installs (or removes) glimo's hooks in this project's .claude/settings.local.json. */
+async function connect(positional, flags, out) {
+  const [target] = positional;
+  if (target !== 'claude') throw new Error('Usage: glimo connect claude [--remove]');
+  const remove = flags.remove === true;
+  if (!remove) loadConfig(); // a vitrina is needed first
+  const self = realpathSync(fileURLToPath(import.meta.url));
+  const extra = [
+    typeof flags.agent === 'string' ? ` --agent ${flags.agent.replace(/[^\w-]/g, '')}` : '',
+    flags.locale === 'es' ? ' --locale es' : '',
+  ].join('');
+  const command = `node "${self}" hook${extra}`;
+  const dir = join(process.cwd(), '.claude');
+  const file = join(dir, 'settings.local.json');
+  const settings = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    file,
+    `${JSON.stringify(withClaudeHooks(settings, command, { remove }), null, 2)}\n`,
+  );
+  out(
+    remove
+      ? 'Claude Code no longer shows on your vitrina.'
+      : `Claude Code will show on your vitrina while you work: thinking, reading, editing, waiting
+for you, done. Only the moment and the kind of tool travel, never your prompt, files or answers.
+
+Saved to .claude/settings.local.json (personal, not committed). Restart Claude Code to pick it up.
+Open your vitrina with "glimo open". To undo: glimo connect claude --remove`,
+  );
+}
+
 /** stdio ↔ HTTP bridge: lets MCP clients without HTTP transport use the hosted endpoint. */
 async function mcp() {
   const config = loadConfig();
@@ -364,6 +564,10 @@ export async function main(argv = process.argv.slice(2), out = console.log) {
     }
     case 'mcp':
       return mcp();
+    case 'hook':
+      return hook(flags);
+    case 'connect':
+      return connect(rest, flags, out);
     default:
       throw new Error(`Unknown command "${command}". Run "glimo --help".`);
   }

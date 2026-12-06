@@ -3,7 +3,16 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildStatus, loadConfig, main, parseAction, parseArgs, VERSION } from '../bin/glimo.mjs';
+import {
+  buildStatus,
+  claudeHookStatus,
+  loadConfig,
+  main,
+  parseAction,
+  parseArgs,
+  VERSION,
+  withClaudeHooks,
+} from '../bin/glimo.mjs';
 
 describe('arguments', () => {
   it('splits positionals and flags, repeated flags become lists', () => {
@@ -172,5 +181,66 @@ describe('against a server', () => {
     await main([], (line) => lines.push(line));
     expect(lines[0]).toBe(VERSION);
     expect(lines[1]).toContain('glimo init');
+  });
+});
+
+describe('Claude Code hooks', () => {
+  it('turns each moment into a status, with the tool kind and never the content', () => {
+    const prompt = claudeHookStatus({
+      hook_event_name: 'UserPromptSubmit',
+      prompt: 'my secret plan',
+    });
+    expect(prompt).toEqual({
+      agent: { id: 'claude-code', name: 'Claude Code' },
+      state: 'thinking',
+      say: 'Thinking about what you asked',
+    });
+    expect(JSON.stringify(prompt)).not.toContain('secret');
+
+    const edit = claudeHookStatus({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Edit',
+      tool_input: { file_path: '/home/me/secret.ts' },
+    });
+    expect(edit).toMatchObject({ state: 'working', tools: ['code-editor'] });
+    expect(JSON.stringify(edit)).not.toContain('secret');
+
+    expect(
+      claudeHookStatus({ hook_event_name: 'PreToolUse', tool_name: 'WebSearch' }),
+    ).toMatchObject({ state: 'working', tools: ['web-search'] });
+    expect(
+      claudeHookStatus({ hook_event_name: 'PreToolUse', tool_name: 'mcp__gmail__send_email' }),
+    ).toMatchObject({ tools: ['gmail'] });
+    expect(
+      claudeHookStatus({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion' }),
+    ).toMatchObject({ state: 'waiting' });
+    expect(claudeHookStatus({ hook_event_name: 'Notification', message: 'x' })).toMatchObject({
+      state: 'waiting',
+    });
+    expect(claudeHookStatus({ hook_event_name: 'Stop' })).toMatchObject({ state: 'done' });
+    expect(claudeHookStatus({ hook_event_name: 'PostToolUse' })).toBeNull();
+    expect(claudeHookStatus(null)).toBeNull();
+  });
+
+  it('speaks Spanish and takes another agent id', () => {
+    expect(
+      claudeHookStatus({ hook_event_name: 'Stop' }, { agent: 'mi-claude', locale: 'es' }),
+    ).toMatchObject({ agent: { id: 'mi-claude' }, say: 'Terminó, te toca' });
+  });
+
+  it('adds its hooks once, keeps the others, and takes only its own out', () => {
+    const mine = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] };
+    const settings = { model: 'x', hooks: { PreToolUse: [mine] } };
+    const once = withClaudeHooks(settings, 'node "/x/glimo.mjs" hook');
+    const twice = withClaudeHooks(once, 'node "/x/glimo.mjs" hook');
+    expect(twice).toEqual(once);
+    expect(once.model).toBe('x');
+    expect(once.hooks.PreToolUse).toHaveLength(2);
+    expect(once.hooks.PreToolUse[0]).toBe(mine);
+    expect(once.hooks.Stop[0].hooks[0].command).toBe('node "/x/glimo.mjs" hook');
+
+    const removed = withClaudeHooks(once, '', { remove: true });
+    expect(removed).toEqual({ model: 'x', hooks: { PreToolUse: [mine] } });
+    expect(withClaudeHooks({}, '', { remove: true })).toEqual({});
   });
 });

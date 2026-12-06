@@ -151,6 +151,14 @@ const en = {
     loading: 'Opening your vitrina',
     selectHint: 'Pick a glim to see what it wants.',
   },
+  float: {
+    start: 'Float it',
+    stop: 'Stop floating',
+    hint: 'A small window you can drag anywhere, on top of your other windows, while you work.',
+    title: 'Glimo',
+    avatar: 'Character',
+    avatars: { glim: 'Glim', star: 'Star', lighthouse: 'Lighthouse', person: 'Person' },
+  },
   playground: {
     title: 'Playground',
     lead: 'Everything you need to try Glimo in a minute: poke a glim, validate a status, open a live vitrina and feed it from a terminal or any MCP client.',
@@ -361,6 +369,14 @@ const es: Dict = {
     noId: 'Esta dirección no tiene vitrina.',
     loading: 'Abriendo tu vitrina',
     selectHint: 'Elige un glim para ver qué quiere.',
+  },
+  float: {
+    start: 'Ver flotando',
+    stop: 'Dejar de flotar',
+    hint: 'Una ventanita que llevas a donde quieras, encima de tus otras ventanas, mientras trabajas.',
+    title: 'Glimo',
+    avatar: 'Personaje',
+    avatars: { glim: 'Glim', star: 'Estrella', lighthouse: 'Faro', person: 'Persona' },
   },
   playground: {
     title: 'Playground',

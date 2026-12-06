@@ -1394,3 +1394,51 @@ input[type="range"] {
     font-size: 15px;
   }
 }
+
+/* Floating glim: a small window over the others (components/Floating.tsx). */
+.float-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.float-cta p {
+  margin: 0;
+  flex: 1 1 200px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.float {
+  margin: 0;
+  background: var(--white);
+}
+.float__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 100vh;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.float__name,
+.float__say {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.float__say {
+  color: var(--text-muted);
+}
+.float__pick select {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid #d9dcee;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
