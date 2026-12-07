@@ -973,6 +973,77 @@
   transform-box: fill-box;
   transform-origin: 50% 50%;
 }
+/* Gestures with no task: coffee (idle), hello (waiting), thumbs-up (done), scratch (blocked). */
+.glim__mug {
+  transform-box: view-box;
+  transform-origin: 74px 94px;
+}
+.glim__mug-body {
+  fill: #e4684c;
+  stroke: #a8432d;
+  stroke-width: 0.6;
+}
+.glim__mug-handle {
+  fill: none;
+  stroke: #c4553b;
+  stroke-width: 2.2;
+}
+.glim__mug-coffee {
+  fill: #5a3423;
+}
+.glim__steam {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+.glim__hello {
+  transform-box: view-box;
+  transform-origin: 88px 54px;
+}
+.glim__thumb {
+  transform-box: view-box;
+  transform-origin: 72px 94px;
+}
+.glim__scratch {
+  transform-box: view-box;
+  transform-origin: 82px 32px;
+}
+/* Free: the idle round. Four small things, nine seconds each, one at a time. */
+.glim__round:not(.glim__round--0) {
+  opacity: 0;
+}
+.glim[data-alive] .glim__round {
+  animation: glim-round 36s linear infinite;
+}
+.glim[data-alive] .glim__round--1 {
+  animation-delay: 9s;
+}
+.glim[data-alive] .glim__round--2 {
+  animation-delay: 18s;
+}
+.glim[data-alive] .glim__round--3 {
+  animation-delay: 27s;
+}
+.glim[data-alive] .glim__mug {
+  animation: glim-sip 7s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+}
+.glim[data-alive] .glim__steam {
+  animation: glim-steam 2.8s ease-out infinite;
+}
+.glim[data-alive] .glim__steam + .glim__steam {
+  animation-delay: 1.4s;
+}
+.glim[data-alive] .glim__hello {
+  animation: glim-hello 2.8s ease-in-out infinite;
+}
+.glim[data-alive] .glim__thumb {
+  animation: glim-thumb 2.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+.glim[data-alive] .glim__scratch {
+  animation: glim-scratch 2.6s linear infinite;
+}
 .glim[data-alive] .glim__think-hand {
   animation: glim-think-tap 2.4s ease-in-out infinite;
 }
@@ -1614,6 +1685,104 @@
   100% {
     opacity: 0;
     translate: -2px 0;
+  }
+}
+
+/* The idle round: each gesture fades in, stays its turn, and gives way to the next. */
+@keyframes glim-round {
+  0% {
+    opacity: 0;
+  }
+  3%,
+  22% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+/* Idle with a coffee: now and then the mug goes up to the mouth for a sip. */
+@keyframes glim-sip {
+  0%,
+  62%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  72%,
+  86% {
+    translate: -4px -7px;
+    rotate: -16deg;
+  }
+}
+/* The coffee is hot: steam rises and fades. */
+@keyframes glim-steam {
+  0% {
+    opacity: 0;
+    translate: 0 1px;
+  }
+  35% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+/* Waiting for you: the hand waves hello, then rests a moment. */
+@keyframes glim-hello {
+  0%,
+  60%,
+  100% {
+    rotate: 0deg;
+  }
+  10%,
+  30% {
+    rotate: 14deg;
+  }
+  20%,
+  40% {
+    rotate: -10deg;
+  }
+  50% {
+    rotate: 6deg;
+  }
+}
+/* Done: the thumbs-up gives a little push. */
+@keyframes glim-thumb {
+  0%,
+  45%,
+  100% {
+    translate: 0 0;
+  }
+  12% {
+    translate: 0 -3px;
+  }
+  24% {
+    translate: 0 -0.5px;
+  }
+  32% {
+    translate: 0 -2px;
+  }
+}
+/* Stuck: a short burst of scratching, then a pause to think. */
+@keyframes glim-scratch {
+  0%,
+  48%,
+  100% {
+    translate: 0 0;
+  }
+  6%,
+  18%,
+  30%,
+  42% {
+    translate: 1.4px -1px;
+  }
+  12%,
+  24%,
+  36% {
+    translate: -0.6px 0.6px;
   }
 }
 

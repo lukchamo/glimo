@@ -100,19 +100,82 @@ function Mouth({ state }: { state: GlimState }): ReactNode {
  */
 type Fill = (name: string) => string;
 
-const SLEEVE: Partial<Record<GlimTask, string>> = {
+/**
+ * With no task the person is never just standing there: each state has a small gesture of
+ * its own, so it always reads as someone doing something. Thinking falls back to the hand on
+ * the chin, tired already yawns and sleeping already sleeps.
+ */
+type Ambient = 'coffee' | 'wave' | 'thumb' | 'scratch';
+type Gesture = GlimTask | Ambient;
+
+const AMBIENT: Partial<Record<GlimState, Gesture>> = {
+  thinking: 'think',
+  working: 'code',
+  waiting: 'wave',
+  done: 'thumb',
+  blocked: 'scratch',
+};
+
+/**
+ * Free, it keeps itself busy: a round of small things, one at a time, cross-faded by CSS
+ * (glim.css, glim-round). With motion off only the first one shows.
+ */
+const IDLE_ROUND: readonly Gesture[] = ['coffee', 'think', 'write', 'wave'];
+
+/** The gestures to draw: the task, the idle round, or the state's own gesture. */
+function gesturesFor(state: GlimState, task: GlimTask | null): readonly Gesture[] {
+  if (task) return [task];
+  if (state === 'idle') return IDLE_ROUND;
+  const own = AMBIENT[state];
+  return own ? [own] : [];
+}
+
+const HAND_IN_FRONT = 'M70 92L76 104H90L79 88Z';
+
+const SLEEVE: Partial<Record<Gesture, string>> = {
   think: 'M57 104C57 95 58.5 87 61 80.5L69 82C68 89 68.5 96 70 104Z',
   search: 'M73.5 60.5L84 104H95L81 58Z',
   call: 'M79.5 61L84 104H95L87.5 59Z',
+  wave: 'M70 84L79 94L95 77L87.5 69Z',
+  scratch: 'M70 84L79 94L98.5 66L91 58Z',
+  coffee: HAND_IN_FRONT,
+  thumb: HAND_IN_FRONT,
 };
 
-function TaskSleeve({ task, url }: { task: GlimTask; url: Fill }): ReactNode {
+/** A raised arm bends at the elbow: the forearm, in skin, goes from the sleeve to the hand. */
+const FOREARM: Partial<Record<Gesture, string>> = {
+  wave: 'M87 73.5Q91 77 95 73L93 50H85.5Z',
+  scratch: 'M90.5 63Q95 67 98.5 62L84.5 27L78 31Z',
+};
+
+function TaskSleeve({ task, url }: { task: Gesture; url: Fill }): ReactNode {
   const d = SLEEVE[task];
-  return d ? <path className="glim__sleeve" d={d} fill={url('shirt')} /> : null;
+  const arm = FOREARM[task];
+  return (
+    <>
+      {arm && <path d={arm} fill={url('ear')} />}
+      {d && <path className="glim__sleeve" d={d} fill={url('shirt')} />}
+    </>
+  );
 }
 
-function TaskAtHead({ task, url }: { task: GlimTask; url: Fill }): ReactNode {
+function TaskAtHead({ task, url }: { task: Gesture; url: Fill }): ReactNode {
   switch (task) {
+    case 'scratch':
+      // Stuck: a hand on top of the head, scratching the hair.
+      return (
+        <g className="glim__scratch">
+          <ellipse
+            cx="79"
+            cy="27.5"
+            rx="5.4"
+            ry="4.4"
+            transform="rotate(-35 79 27.5)"
+            fill={url('ear')}
+          />
+          <path className="glim__knuckle" d="M74.2 27Q75.5 23.4 79.2 22.6" />
+        </g>
+      );
     case 'think':
       // A fist under the jaw, index finger along the cheek.
       return (
@@ -162,8 +225,60 @@ function TaskAtHead({ task, url }: { task: GlimTask; url: Fill }): ReactNode {
   }
 }
 
-function TaskInFront({ task, url }: { task: GlimTask; url: Fill }): ReactNode {
+function TaskInFront({ task, url }: { task: Gesture; url: Fill }): ReactNode {
   switch (task) {
+    case 'coffee':
+      // Idle: a mug of coffee held at the chest, a sip now and then.
+      return (
+        <g className="glim__mug">
+          <path className="glim__steam" d="M63.5 79Q61.5 76 63.5 73Q65.5 70 63.5 67" />
+          <path className="glim__steam" d="M68.5 79Q66.5 76 68.5 73Q70.5 70 68.5 67" />
+          <path className="glim__mug-handle" d="M59.6 84.5Q55 84.6 55.2 88.6Q55.4 92.4 59.6 92" />
+          <rect className="glim__mug-body" x="59" y="81" width="15" height="15" rx="2.6" />
+          <ellipse className="glim__mug-coffee" cx="66.5" cy="81.6" rx="6.6" ry="1.4" />
+          <ellipse cx="74.5" cy="91" rx="4.4" ry="4.6" fill={url('ear')} />
+        </g>
+      );
+    case 'wave':
+      // Waiting for you: an open hand raised beside the head, saying hello.
+      return (
+        <g className="glim__hello">
+          <ellipse
+            cx="83.2"
+            cy="46.5"
+            rx="1.5"
+            ry="3.4"
+            transform="rotate(-35 83.2 46.5)"
+            fill={url('ear')}
+          />
+          {[
+            [85, 38.6, -10],
+            [88, 37.4, -3],
+            [91, 37.8, 4],
+            [93.6, 40, 12],
+          ].map(([x, y, turn]) => (
+            <ellipse
+              key={x}
+              cx={x}
+              cy={y}
+              rx="1.4"
+              ry="3.6"
+              transform={`rotate(${turn} ${x} ${y})`}
+              fill={url('ear')}
+            />
+          ))}
+          <ellipse cx="89" cy="46" rx="5.4" ry="5.8" fill={url('ear')} />
+        </g>
+      );
+    case 'thumb':
+      // Done: a thumbs-up.
+      return (
+        <g className="glim__thumb">
+          <rect x="66.4" y="76.4" width="4" height="9.5" rx="2" fill={url('ear')} />
+          <ellipse cx="71" cy="88" rx="5.6" ry="4.8" fill={url('ear')} />
+          <path className="glim__knuckle" d="M70 85.8H75.4M70 88.4H75.8M70 91H75" />
+        </g>
+      );
     case 'write':
       // A notepad on the desk and a pencil that writes along the line.
       return (
@@ -223,6 +338,15 @@ export function Person({
   const u = (name: string) => `${uid}-${name}`;
   const url = (name: string) => `url(#${u(name)})`;
   const [left, right] = BROWS[state];
+  const gestures = gesturesFor(state, task);
+  const round = gestures.length > 1;
+  // Each gesture is drawn in three layers; in a round, the three parts fade together.
+  const layer = (Part: typeof TaskSleeve) =>
+    gestures.map((gesture, i) => (
+      <g key={gesture} className={round ? `glim__round glim__round--${i}` : undefined}>
+        <Part task={gesture} url={url} />
+      </g>
+    ));
   return (
     <svg className="glim__shape glim__person" viewBox="0 0 100 100" aria-hidden="true">
       <defs>
@@ -313,7 +437,7 @@ export function Person({
         <path className="glim__person-collar" d={COLLAR} fill={url('collar')} />
         <path className="glim__person-neckline" d="M35 80Q50 87.5 65 80" />
       </g>
-      {task && <TaskSleeve task={task} url={url} />}
+      {layer(TaskSleeve)}
 
       {/* Head: tilts and nods as one piece, from the neck. */}
       <g className="glim__head">
@@ -417,9 +541,9 @@ export function Person({
           <path className="glim__brow" d={left} stroke={url('brow')} />
           <path className="glim__brow" d={right} stroke={url('brow')} />
         </g>
-        {task && <TaskAtHead task={task} url={url} />}
+        {layer(TaskAtHead)}
       </g>
-      {task && <TaskInFront task={task} url={url} />}
+      {layer(TaskInFront)}
     </svg>
   );
 }

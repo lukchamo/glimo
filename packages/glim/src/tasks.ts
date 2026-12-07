@@ -30,7 +30,10 @@ export function showsTask(state: GlimState): boolean {
 const TOOL_HINTS: ReadonlyArray<readonly [GlimTask, readonly string[]]> = [
   ['call', ['phone', 'call', 'voice', 'twilio', 'zoom', 'meet', 'teams']],
   ['code', ['github', 'gitlab', 'git', 'code', 'terminal', 'shell', 'bash', 'docker', 'cursor']],
-  ['search', ['browser', 'web', 'search', 'google', 'bing', 'fetch', 'crawl', 'perplexity']],
+  [
+    'search',
+    ['browser', 'web', 'search', 'google', 'bing', 'fetch', 'crawl', 'perplexity', 'reader'],
+  ],
   [
     'write',
     ['mail', 'outlook', 'docs', 'doc', 'notion', 'word', 'slack', 'whatsapp', 'message', 'write'],
@@ -59,4 +62,21 @@ export function taskFromStatus(status: Pick<GlimoStatus, 'state' | 'tools'>): Gl
     if (task) return task;
   }
   return status.state === 'thinking' ? 'think' : null;
+}
+
+/** How long "done" stays news. After that the agent is simply free again. */
+export const SETTLE_MS = 45_000;
+
+/**
+ * The state to show at `now`: a done that is older than SETTLE_MS shows as idle, so the
+ * check mark does not stay up for hours while nobody writes. Every other state is shown as
+ * it came. Pure, so the vitrina can call it on every render.
+ */
+export function settledState(
+  status: Pick<GlimoStatus, 'state' | 'updatedAt'>,
+  now: number,
+): GlimState {
+  if (status.state !== 'done') return status.state;
+  const at = Date.parse(status.updatedAt);
+  return Number.isFinite(at) && now - at >= SETTLE_MS ? 'idle' : 'done';
 }
