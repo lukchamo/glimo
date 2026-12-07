@@ -1,19 +1,22 @@
 // A glim that floats over your other windows while you work, in a small window you drag
 // wherever you like. Chrome and Edge keep it on top (Document Picture-in-Picture); other
 // browsers get a small popup window. Either way it is the same React tree as the vitrina,
-// rendered into the other window through a portal, so it follows the live data.
+// rendered into the other window through a portal, so it follows the live data. The window
+// holds only the glim: the browser always adds its own title bar, the rest is the avatar.
 
-import { AVATARS, type Avatar, Glim, taskFromStatus } from '@glimo/glim';
-import { type GlimoStatus, STATE_LABEL } from '@glimo/spec';
+import { AVATARS, type Avatar } from '@glimo/glim';
+import type { GlimoStatus } from '@glimo/spec';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCopy, useLocale } from '../lib/i18n';
+import { useCopy } from '../lib/i18n';
+import { FloatStage } from './FloatStage';
 
 interface PictureInPicture {
   requestWindow(options: { width: number; height: number }): Promise<Window>;
 }
 
-const SIZE = { width: 240, height: 300 };
+const SIZE = { width: 220, height: 280 };
+const GLIM_SIZE = 168;
 const AVATAR_KEY = 'glimo:float-avatar';
 
 /** The other window starts empty: give it the page's styles so the glim looks the same. */
@@ -63,7 +66,6 @@ function savedAvatar(): Avatar {
 
 export function FloatingGlim({ agent }: { agent: GlimoStatus | undefined }) {
   const copy = useCopy();
-  const locale = useLocale();
   const [win, setWin] = useState<Window | null>(null);
   const [avatar, setAvatar] = useState<Avatar>('person');
 
@@ -110,40 +112,22 @@ export function FloatingGlim({ agent }: { agent: GlimoStatus | undefined }) {
         <button type="button" className="btn btn--line" onClick={toggle} aria-pressed={!!win}>
           {win ? copy.float.stop : copy.float.start}
         </button>
+        <label className="float__pick">
+          <span className="sr-only">{copy.float.avatar}</span>
+          <select value={avatar} onChange={(e) => pick(e.target.value as Avatar)}>
+            {AVATARS.map((option) => (
+              <option key={option} value={option}>
+                {copy.float.avatars[option]}
+              </option>
+            ))}
+          </select>
+        </label>
         <p>{copy.float.hint}</p>
       </div>
       {win &&
         createPortal(
-          <main className="float__card">
-            {agent ? (
-              <>
-                <Glim
-                  state={agent.state}
-                  avatar={avatar}
-                  task={taskFromStatus(agent)}
-                  size={132}
-                  seed={agent.agent.id}
-                  locale={locale}
-                  alt=""
-                />
-                <p className="float__name">
-                  <strong>{agent.agent.name}</strong> · {STATE_LABEL[locale][agent.state]}
-                </p>
-                {agent.say && <p className="float__say">{agent.say}</p>}
-              </>
-            ) : (
-              <p className="float__say">{copy.vitrina.empty}</p>
-            )}
-            <label className="float__pick">
-              <span className="sr-only">{copy.float.avatar}</span>
-              <select value={avatar} onChange={(e) => pick(e.target.value as Avatar)}>
-                {AVATARS.map((option) => (
-                  <option key={option} value={option}>
-                    {copy.float.avatars[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <main>
+            <FloatStage agent={agent} avatar={avatar} size={GLIM_SIZE} />
           </main>,
           win.document.body,
         )}

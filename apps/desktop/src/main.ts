@@ -1,0 +1,301 @@
+// Glimo on the desktop: one small window with no frame and no background, always on top,
+// that shows your agent's glim and nothing else. It opens the vitrina's float view
+// (/v/:id?float), so it follows the same live data and costs no tokens. Drag the character
+// to move it; the tray icon has the rest.
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  type MenuItemConstructorOptions,
+  nativeImage,
+  screen,
+  shell,
+  Tray,
+} from 'electron';
+import {
+  AVATARS,
+  type Avatar,
+  floatUrl,
+  parseSettings,
+  readVitrina,
+  type Settings,
+  type Vitrina,
+} from './config.js';
+
+// Room for the character and, above it, the bubble with its news.
+const SIZE = { width: 220, height: 280 };
+const MARGIN = 24;
+const RETRY_MS = 5000;
+
+const COPY = {
+  en: {
+    tooltip: 'Glimo',
+    character: 'Character',
+    avatars: { person: 'Person', glim: 'Glim', star: 'Star', lighthouse: 'Lighthouse' },
+    onTop: 'Always on top',
+    open: 'Open the vitrina',
+    reset: 'Move back to the corner',
+    quit: 'Quit Glimo',
+    noVitrina: 'There is no vitrina yet',
+    noVitrinaDetail:
+      'Run "glimo init" in your project first, or set GLIMO_VITRINA, then open Glimo again.',
+    offline: 'I cannot reach your vitrina',
+    offlineDetail: 'Start it with "pnpm.cmd dev" in the project folder. I will show up by myself.',
+  },
+  es: {
+    tooltip: 'Glimo',
+    character: 'Personaje',
+    avatars: { person: 'Persona', glim: 'Glim', star: 'Estrella', lighthouse: 'Faro' },
+    onTop: 'Siempre encima',
+    open: 'Abrir la vitrina',
+    reset: 'Volver a la esquina',
+    quit: 'Salir de Glimo',
+    noVitrina: 'Todavía no hay una vitrina',
+    noVitrinaDetail:
+      'Primero ejecuta "glimo init" en tu proyecto, o define GLIMO_VITRINA, y vuelve a abrir Glimo.',
+    offline: 'No encuentro tu vitrina',
+    offlineDetail: 'Enciéndela con "pnpm.cmd dev" en la carpeta del proyecto. Aparezco solo.',
+  },
+} as const;
+
+const copy = () => (app.getLocale().toLowerCase().startsWith('es') ? COPY.es : COPY.en);
+
+// ---------- settings: what the person picked, kept between runs ----------
+
+const settingsFile = () => join(app.getPath('userData'), 'settings.json');
+
+function loadSettings(): Settings {
+  try {
+    return parseSettings(readFileSync(settingsFile(), 'utf8'));
+  } catch {
+    return parseSettings(null);
+  }
+}
+
+function saveSettings(settings: Settings): void {
+  try {
+    writeFileSync(settingsFile(), JSON.stringify(settings));
+  } catch {
+    // Not remembered, still applied.
+  }
+}
+
+// ---------- the window ----------
+
+/** The saved spot if it is still on a screen; otherwise the bottom right corner. */
+function placeFor(settings: Settings): { x: number; y: number } {
+  const saved = settings.position;
+  if (saved) {
+    const area = screen.getDisplayMatching({ ...saved, ...SIZE }).workArea;
+    const inside =
+      saved.x >= area.x &&
+      saved.y >= area.y &&
+      saved.x + SIZE.width <= area.x + area.width &&
+      saved.y + SIZE.height <= area.y + area.height;
+    if (inside) return saved;
+  }
+  const area = screen.getPrimaryDisplay().workArea;
+  return {
+    x: area.x + area.width - SIZE.width - MARGIN,
+    y: area.y + area.height - SIZE.height - MARGIN,
+  };
+}
+
+/**
+ * The window with the character. `onReach` says whether the vitrina answered: while it does
+ * not, the window is empty and see-through, so the tray has to say why.
+ */
+function createWindow(
+  vitrina: Vitrina,
+  settings: Settings,
+  onReach: (reached: boolean) => void,
+): BrowserWindow {
+  const win = new BrowserWindow({
+    ...SIZE,
+    ...placeFor(settings),
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: settings.onTop,
+    title: 'Glimo',
+    show: false,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      preload: join(import.meta.dirname, 'preload.cjs'),
+      devTools: !app.isPackaged,
+    },
+  });
+  win.setAlwaysOnTop(settings.onTop, 'floating');
+
+  const origin = new URL(vitrina.url).origin;
+  const load = () => void win.loadURL(floatUrl(vitrina, settings.avatar)).catch(() => {});
+
+  // The page is the only thing this window ever shows: no other sites, no new windows.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin !== origin) event.preventDefault();
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.session.setPermissionRequestHandler((_contents, _permission, done) =>
+    done(false),
+  );
+
+  // The vitrina may not be up yet (pnpm dev not started, no network): try again calmly.
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  win.webContents.on('did-fail-load', (_event, _code, _description, _url, isMainFrame) => {
+    if (!isMainFrame) return;
+    onReach(false);
+    clearTimeout(retry);
+    retry = setTimeout(load, RETRY_MS);
+  });
+  win.webContents.on('did-finish-load', () => onReach(true));
+  win.webContents.on('render-process-gone', () => load());
+  win.once('ready-to-show', () => win.showInactive());
+  win.on('closed', () => {
+    clearTimeout(retry);
+    ipcMain.off('glimo:drag', onDrag);
+  });
+
+  // Dragging the character moves the window. The page only says start, move or end; where
+  // the window goes comes from the real cursor, so the page cannot send it anywhere else.
+  let grab: { cursor: Electron.Point; window: number[] } | null = null;
+  const onDrag = (event: Electron.IpcMainEvent, step: unknown) => {
+    if (event.sender !== win.webContents) return;
+    if (step === 'start') {
+      grab = { cursor: screen.getCursorScreenPoint(), window: win.getPosition() };
+    } else if (step === 'move' && grab) {
+      const now = screen.getCursorScreenPoint();
+      const [x = 0, y = 0] = grab.window;
+      win.setPosition(x + now.x - grab.cursor.x, y + now.y - grab.cursor.y);
+    } else if (step === 'end' && grab) {
+      grab = null;
+      const [x = 0, y = 0] = win.getPosition();
+      settings.position = { x, y };
+      saveSettings(settings);
+    }
+  };
+  ipcMain.on('glimo:drag', onDrag);
+
+  load();
+  return win;
+}
+
+// ---------- the tray: everything that is not the character ----------
+
+function trayMenu(win: BrowserWindow, vitrina: Vitrina, settings: Settings, tray: Tray): Menu {
+  const text = copy();
+  const refresh = () => tray.setContextMenu(trayMenu(win, vitrina, settings, tray));
+
+  const pick = (avatar: Avatar) => {
+    settings.avatar = avatar;
+    saveSettings(settings);
+    void win.loadURL(floatUrl(vitrina, avatar)).catch(() => {});
+  };
+
+  const items: MenuItemConstructorOptions[] = [
+    {
+      label: text.character,
+      submenu: AVATARS.map((avatar) => ({
+        label: text.avatars[avatar],
+        type: 'radio',
+        checked: settings.avatar === avatar,
+        click: () => pick(avatar),
+      })),
+    },
+    {
+      label: text.onTop,
+      type: 'checkbox',
+      checked: settings.onTop,
+      click: (item) => {
+        settings.onTop = item.checked;
+        win.setAlwaysOnTop(item.checked, 'floating');
+        saveSettings(settings);
+        refresh();
+      },
+    },
+    {
+      label: text.reset,
+      click: () => {
+        settings.position = null;
+        const { x, y } = placeFor(settings);
+        win.setPosition(x, y);
+        saveSettings(settings);
+      },
+    },
+    { type: 'separator' },
+    { label: text.open, click: () => void shell.openExternal(`${vitrina.url}/v/${vitrina.id}`) },
+    { type: 'separator' },
+    { label: text.quit, role: 'quit' },
+  ];
+  return Menu.buildFromTemplate(items);
+}
+
+// ---------- start ----------
+
+// Held here so the tray icon is never garbage collected while the app runs.
+let tray: Tray | null = null;
+
+if (!app.requestSingleInstanceLock()) {
+  // Glimo is already on the screen: one character is enough.
+  app.quit();
+} else {
+  void app.whenReady().then(async () => {
+    const vitrina = readVitrina(process.env, process.cwd());
+    if (!vitrina) {
+      const text = copy();
+      await dialog.showMessageBox({
+        type: 'info',
+        message: text.noVitrina,
+        detail: text.noVitrinaDetail,
+      });
+      app.quit();
+      return;
+    }
+
+    const settings = loadSettings();
+    // Said once per outage, and again if you open Glimo while it is still out.
+    let offline = false;
+    const warn = () => {
+      const text = copy();
+      tray?.displayBalloon({ iconType: 'info', title: text.offline, content: text.offlineDetail });
+    };
+    const win = createWindow(vitrina, settings, (reached) => {
+      if (reached === !offline) return;
+      offline = !reached;
+      tray?.setToolTip(offline ? copy().offline : copy().tooltip);
+      if (offline) warn();
+    });
+    const icon = nativeImage
+      .createFromPath(join(import.meta.dirname, '..', 'assets', 'icon.png'))
+      .resize({ width: 16, height: 16 });
+    tray = new Tray(icon);
+    tray.setToolTip(copy().tooltip);
+    tray.setContextMenu(trayMenu(win, vitrina, settings, tray));
+    tray.on('click', () => win.showInactive());
+    // The first load may have failed before the tray existed.
+    if (offline) {
+      tray.setToolTip(copy().offline);
+      warn();
+    }
+
+    app.on('second-instance', () => {
+      win.showInactive();
+      if (offline) warn();
+    });
+  });
+
+  // The tray keeps the app alive; closing the window from outside ends it.
+  app.on('window-all-closed', () => app.quit());
+}

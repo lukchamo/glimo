@@ -1,0 +1,161 @@
+// The floating glim, alone: used by the desktop app (/v/:id?float) and by the vitrina's
+// floating window. It tells you the news in a bubble (done, or it needs you) with the
+// agent's own words, and you can poke it, or pick it up and drop it somewhere else.
+
+import { type Avatar, Glim, type Reaction, taskFromStatus } from '@glimo/glim';
+import type { GlimoStatus } from '@glimo/spec';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { useCopy, useLocale } from '../lib/i18n';
+import { useSettled } from '../lib/useSettled';
+
+/** What the desktop app adds to the page (apps/desktop/src/preload.cts). Absent in a browser. */
+interface DesktopBridge {
+  dragStart(): void;
+  dragMove(): void;
+  dragEnd(): void;
+}
+
+declare global {
+  interface Window {
+    glimoDesktop?: DesktopBridge;
+  }
+}
+
+type News = { kind: 'done' | 'waiting'; text: string; id: string };
+
+/** How long "done" stays in the bubble; "it needs you" stays until it no longer does. */
+const DONE_BUBBLE_MS = 8000;
+/** A press that moves less than this is a poke, not a drag. */
+const DRAG_SLOP = 4;
+const LAND_MS = 360;
+
+const isNews = (state: string): state is News['kind'] => state === 'done' || state === 'waiting';
+
+export function FloatStage({
+  agent,
+  avatar,
+  size,
+}: {
+  agent: GlimoStatus | undefined;
+  avatar: Avatar;
+  size: number;
+}) {
+  const copy = useCopy();
+  const locale = useLocale();
+  const shown = useSettled(agent);
+  const [news, setNews] = useState<News | null>(null);
+  const [reaction, setReaction] = useState<{ kind: Reaction; id: number } | null>(null);
+  const [hold, setHold] = useState<'drag' | 'land' | null>(null);
+  const previous = useRef<GlimoStatus | undefined>(undefined);
+  const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+
+  const react = (kind: Reaction) => setReaction({ kind, id: Date.now() });
+
+  // News is a change into done or waiting. The first status the page sees is not news:
+  // opening the window should not announce something that happened an hour ago.
+  // The effect runs once per new status (`key`) and reads the rest from `latest`.
+  const latest = useRef({ agent, copy });
+  latest.current = { agent, copy };
+  const key = agent ? `${agent.agent.id}|${agent.state}|${agent.updatedAt}` : '';
+  useEffect(() => {
+    const { agent: now, copy: text } = latest.current;
+    const before = previous.current;
+    previous.current = now;
+    if (!now || !isNews(now.state)) return setNews(null);
+    if (!before || (before.agent.id === now.agent.id && before.state === now.state)) return;
+    const fallback = now.state === 'done' ? text.float.done : text.float.needsYou;
+    setNews({ kind: now.state, text: now.say || fallback, id: key });
+    setReaction({ kind: now.state === 'done' ? 'cheer' : 'talk', id: Date.now() });
+  }, [key]);
+
+  useEffect(() => {
+    if (news?.kind !== 'done') return;
+    const timer = setTimeout(() => setNews(null), DONE_BUBBLE_MS);
+    return () => clearTimeout(timer);
+  }, [news]);
+
+  useEffect(() => {
+    if (hold !== 'land') return;
+    const timer = setTimeout(() => setHold(null), LAND_MS);
+    return () => clearTimeout(timer);
+  }, [hold]);
+
+  // Pick it up and drop it: only the desktop app can move its window.
+  const desktop = typeof window !== 'undefined' ? window.glimoDesktop : undefined;
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || !desktop) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    press.current = { x: event.screenX, y: event.screenY, moved: false };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const start = press.current;
+    if (!start || !desktop) return;
+    if (!start.moved) {
+      if (Math.hypot(event.screenX - start.x, event.screenY - start.y) < DRAG_SLOP) return;
+      start.moved = true;
+      setHold('drag');
+      desktop.dragStart();
+    }
+    desktop.dragMove();
+  };
+  const onPointerUp = () => {
+    const start = press.current;
+    press.current = null;
+    if (!start?.moved || !desktop) return;
+    desktop.dragEnd();
+    dragged.current = true;
+    setHold('land');
+  };
+  // A click that was the end of a drag is not a poke.
+  const onClick = () => {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    if (agent) react('nod');
+  };
+
+  const label = agent ? `${agent.agent.name}: ${agent.say ?? ''}`.trim() : copy.vitrina.empty;
+
+  return (
+    <div className="float__stage">
+      <div className="float__news" role="status">
+        {news && (
+          <p key={news.id} className="float__bubble" data-kind={news.kind}>
+            {news.text}
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        className="float__body"
+        data-hold={hold ?? undefined}
+        aria-label={label}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onClick={onClick}
+      >
+        {agent ? (
+          <Glim
+            state={shown ?? agent.state}
+            avatar={avatar}
+            task={taskFromStatus(agent)}
+            reaction={reaction ?? undefined}
+            size={size}
+            seed={agent.agent.id}
+            locale={locale}
+            alt=""
+          />
+        ) : (
+          // No agent has reported yet: the character waits, asleep and faded.
+          <span className="float__idle">
+            <Glim state="sleeping" avatar={avatar} size={size} locale={locale} alive={false} />
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}

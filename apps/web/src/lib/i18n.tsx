@@ -158,6 +158,8 @@ const en = {
     title: 'Glimo',
     avatar: 'Character',
     avatars: { glim: 'Glim', star: 'Star', lighthouse: 'Lighthouse', person: 'Person' },
+    done: 'Done, your turn',
+    needsYou: 'I need you for a moment',
   },
   playground: {
     title: 'Playground',
@@ -377,6 +379,8 @@ const es: Dict = {
     title: 'Glimo',
     avatar: 'Personaje',
     avatars: { glim: 'Glim', star: 'Estrella', lighthouse: 'Faro', person: 'Persona' },
+    done: 'Terminé, te toca',
+    needsYou: 'Te necesito un momento',
   },
   playground: {
     title: 'Playground',
