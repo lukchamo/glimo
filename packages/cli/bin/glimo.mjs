@@ -12,10 +12,15 @@
 import { spawn } from 'node:child_process';
 import {
   chmodSync,
+  closeSync,
   existsSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
+  readSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -40,7 +45,9 @@ Usage
   glimo mcp                                 Run a stdio MCP server for this vitrina
   glimo connect claude [--remove]           Show Claude Code on this vitrina while you work
         [--agent <id>] [--locale en|es]     (hooks: no tokens, no conversation text)
+        [--read-questions]                  ...except the AI's closing question, read here
   glimo hook                                Called by those hooks (reads the event on stdin)
+  glimo ask <question…> [--clear]           The question the glim asks when this turn ends
 
 States
   ${STATES.join(', ')}
@@ -115,6 +122,7 @@ export function buildStatus(agent, state, say, flags = {}) {
 // moment into a status, so the vitrina follows Claude without the model spending a token.
 // Only the moment and the tool's kind travel: never the prompt, a file, a command or an answer.
 
+// The glim is the AI itself, so it speaks in the first person: "Done, your turn".
 const HOOK_SAY = {
   en: {
     start: 'Ready when you are',
@@ -124,51 +132,52 @@ const HOOK_SAY = {
     run: 'Running a command',
     web: 'Looking it up on the web',
     helper: 'Handing part of it to a helper',
-    question: 'Has a question for you',
-    plan: 'Wants your OK on a plan',
+    question: 'I have a question for you',
+    plan: 'I need your OK on a plan',
     tool: 'Working',
-    waiting: 'Waiting for you',
+    waiting: "I'm waiting for you",
     stop: 'Done, your turn',
-    compact: 'Tidying up its memory',
-    end: 'Session closed',
+    compact: 'Tidying up my memory',
+    end: 'See you later',
   },
   es: {
     start: 'Listo cuando quieras',
-    prompt: 'Pensando en lo que pediste',
+    prompt: 'Pensando en lo que me pediste',
     read: 'Leyendo el código',
     edit: 'Editando archivos',
     run: 'Ejecutando un comando',
     web: 'Buscando en internet',
-    helper: 'Le pasó una parte a un ayudante',
-    question: 'Tiene una pregunta para ti',
-    plan: 'Quiere tu visto bueno a un plan',
+    helper: 'Le paso una parte a un ayudante',
+    question: 'Tengo una pregunta para ti',
+    plan: 'Necesito tu visto bueno a un plan',
     tool: 'Trabajando',
-    waiting: 'Te espera',
-    stop: 'Terminó, te toca',
-    compact: 'Ordenando su memoria',
-    end: 'Sesión cerrada',
+    waiting: 'Te estoy esperando',
+    stop: 'Terminé, te toca',
+    compact: 'Ordenando mi memoria',
+    end: 'Hasta luego',
   },
 };
 
 /**
  * Claude Code tool → [kind of work, tool name for the vitrina]. The tool name is what the
- * glim reads to pick a gesture (see @glimo/glim tasks.ts): terminal and code → code, web → search.
+ * glim reads to pick a gesture (see @glimo/glim tasks.ts): terminal and editing → laptop,
+ * reading, searching and the web → magnifier, a new file → pencil, a helper agent → phone.
  */
 const CLAUDE_TOOLS = {
   Bash: ['run', 'terminal'],
   PowerShell: ['run', 'terminal'],
-  Read: ['read', 'code-reader'],
-  Grep: ['read', 'code-search'],
-  Glob: ['read', 'code-search'],
-  LS: ['read', 'code-reader'],
+  Read: ['read', 'file-reader'],
+  Grep: ['read', 'file-search'],
+  Glob: ['read', 'file-search'],
+  LS: ['read', 'file-reader'],
   Edit: ['edit', 'code-editor'],
   MultiEdit: ['edit', 'code-editor'],
-  Write: ['edit', 'code-editor'],
+  Write: ['edit', 'file-writer'],
   NotebookEdit: ['edit', 'code-editor'],
   WebSearch: ['web', 'web-search'],
   WebFetch: ['web', 'web-fetch'],
-  Task: ['helper', 'subagent'],
-  Agent: ['helper', 'subagent'],
+  Task: ['helper', 'subagent-call'],
+  Agent: ['helper', 'subagent-call'],
 };
 
 /** MCP tools arrive as mcp__<server>__<tool>: keep the server, it says what the tool is for. */
@@ -450,16 +459,159 @@ async function demo(out) {
   }
 }
 
+// ---------- asking (Claude Code) ----------
+
+const ASK_MAX = 120; // the spec's limit for `say`
+/** Events that close a turn or start a new one: a question left before them is stale. */
+const ASK_ENDS = new Set(['Stop', 'UserPromptSubmit', 'SessionStart', 'SessionEnd']);
+
+/** One line, at most 120 characters. */
+export function cleanAsk(text) {
+  const line = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return line.length > ASK_MAX ? `${line.slice(0, ASK_MAX - 1)}…` : line;
+}
+
+/**
+ * When the turn ends with a question the AI left with "glimo ask", the glim asks it in the
+ * AI's own words instead of saying it is done. Only what the AI chose to share is used:
+ * the conversation itself is never read.
+ */
+export function withAsk(body, event, pending) {
+  if (!body || event?.hook_event_name !== 'Stop' || !pending?.say) return body;
+  return { ...body, state: 'waiting', say: cleanAsk(pending.say) };
+}
+
+// ---------- the closing question, read on this computer (opt-in: --read-questions) ----------
+
+/** Only the end of the conversation file is read: the last turn is always there. */
+const TAIL_BYTES = 512 * 1024;
+/** Anything that looks like code, a path, an address or a secret never leaves this computer. */
+const UNSAFE =
+  /[`<>{}[\]|]|https?:\/\/|www\.|[a-z]:\\|\/[\w.-]+\/|\b(?:gk|sk|ghp|pk|rk)_|\b(?:token|password|contraseña|secret|api[\s_-]?key)\b|[\w-]{25,}/i;
+
+/** The question as the glim may say it, or null when it is too long or looks sensitive. */
+export function safeQuestion(text) {
+  const line = String(text ?? '')
+    .replace(/\*\*|__/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!line.endsWith('?') || line.length > ASK_MAX || UNSAFE.test(line)) return null;
+  return line;
+}
+
+/** The question a text closes with, or null. */
+function questionIn(text) {
+  // Only when the very last sentence is a question: one quoted mid-sentence is not asked.
+  const end = String(text)
+    .replace(/[*_\s]+$/, '')
+    .trim();
+  if (!end.endsWith('?')) return null;
+  const found = end.match(/[¿]?[^.!?¡¿\n]*\?$/);
+  return found ? safeQuestion(found[0]) : null;
+}
+
+/**
+ * The question the AI closed its last turn with, from the lines of a Claude Code transcript
+ * (JSONL). Pure. Only the last turn counts: the entries after the person's last message.
+ * A question asked through the app's own question box wins over one in the text.
+ */
+export function lastQuestion(lines) {
+  let text = null;
+  let boxed = null;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let entry;
+    try {
+      entry = JSON.parse(lines[i]);
+    } catch {
+      continue;
+    }
+    if (entry?.isSidechain) continue;
+    const content = entry?.message?.content;
+    if (entry?.type === 'user') {
+      const typed = typeof content === 'string' || content?.some?.((p) => p?.type === 'text');
+      if (typed) break; // the person's message: everything before it is an older turn
+      continue;
+    }
+    if (entry?.type !== 'assistant' || !Array.isArray(content)) continue;
+    for (const part of [...content].reverse()) {
+      if (!boxed && part?.type === 'tool_use' && typeof part.input?.ask === 'string') {
+        boxed = safeQuestion(part.input.ask);
+      }
+      if (text === null && part?.type === 'text' && typeof part.text === 'string') {
+        text = questionIn(part.text) ?? '';
+      }
+    }
+  }
+  return boxed || text || null;
+}
+
+/** The last lines of the transcript, read from its end; null when it cannot be read. */
+function transcriptTail(path) {
+  if (typeof path !== 'string' || !path.endsWith('.jsonl')) return null;
+  let fd;
+  try {
+    fd = openSync(path, 'r');
+    const size = fstatSync(fd).size;
+    const length = Math.min(size, TAIL_BYTES);
+    const buffer = Buffer.alloc(length);
+    readSync(fd, buffer, 0, length, size - length);
+    const lines = buffer.toString('utf8').split('\n');
+    if (length < size) lines.shift(); // the first line was cut in half
+    return lines.filter(Boolean);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** Where the pending question lives: next to the vitrina config, never in the repository. */
+function askFile(cwd = process.cwd()) {
+  const config = findConfig(cwd);
+  return config ? join(dirname(config), 'ask.json') : null;
+}
+
+function readAsk(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+async function ask(positional, flags, out) {
+  const file = askFile();
+  if (!file) throw new Error('No vitrina yet. Run "glimo init" first.');
+  if (flags.clear === true) return rmSync(file, { force: true });
+  const say = cleanAsk(positional.join(' '));
+  if (!say) throw new Error('Usage: glimo ask <question>');
+  writeFileSync(file, `${JSON.stringify({ say, at: new Date().toISOString() })}\n`);
+  out(`When this turn ends, the glim asks: ${say}`);
+}
+
 /** Reads a Claude Code hook event on stdin and shows it. Never fails and never blocks Claude. */
 async function hook(flags) {
   try {
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
     const config = loadConfig();
-    const body = claudeHookStatus(JSON.parse(input || '{}'), {
+    const event = JSON.parse(input || '{}');
+    const file = askFile();
+    const stop = event?.hook_event_name === 'Stop';
+    let pending = file && stop ? readAsk(file) : null;
+    // Opt-in: the question the AI closed with, read here; only that one line is sent.
+    if (!pending && stop && flags['read-questions'] === true) {
+      const say = lastQuestion(transcriptTail(event.transcript_path) ?? []);
+      if (say) pending = { say };
+    }
+    if (file && ASK_ENDS.has(event?.hook_event_name)) rmSync(file, { force: true });
+    const status = claudeHookStatus(event, {
       agent: typeof flags.agent === 'string' ? flags.agent : undefined,
       locale: typeof flags.locale === 'string' ? flags.locale : undefined,
     });
+    const body = withAsk(status, event, pending);
     if (!body) return 0;
     await Promise.race([
       call(config, `/api/vitrinas/${config.id}/status`, { method: 'POST', body }),
@@ -481,6 +633,7 @@ async function connect(positional, flags, out) {
   const extra = [
     typeof flags.agent === 'string' ? ` --agent ${flags.agent.replace(/[^\w-]/g, '')}` : '',
     flags.locale === 'es' ? ' --locale es' : '',
+    flags['read-questions'] === true ? ' --read-questions' : '',
   ].join('');
   const command = `node "${self}" hook${extra}`;
   const dir = join(process.cwd(), '.claude');
@@ -495,7 +648,13 @@ async function connect(positional, flags, out) {
     remove
       ? 'Claude Code no longer shows on your vitrina.'
       : `Claude Code will show on your vitrina while you work: thinking, reading, editing, waiting
-for you, done. Only the moment and the kind of tool travel, never your prompt, files or answers.
+for you, done. Only the moment and the kind of tool travel, never your prompt, files or answers.${
+          flags['read-questions'] === true
+            ? `
+With --read-questions, the question Claude closes a turn with is read on this computer and
+only that one short line travels (nothing that looks like code, a path, a link or a secret).`
+            : ''
+        }
 
 Saved to .claude/settings.local.json (personal, not committed). Restart Claude Code to pick it up.
 Open your vitrina with "glimo open". To undo: glimo connect claude --remove`,
@@ -568,6 +727,8 @@ export async function main(argv = process.argv.slice(2), out = console.log) {
       return hook(flags);
     case 'connect':
       return connect(rest, flags, out);
+    case 'ask':
+      return ask(rest, flags, out);
     default:
       throw new Error(`Unknown command "${command}". Run "glimo --help".`);
   }
