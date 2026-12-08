@@ -1,6 +1,8 @@
 // The floating glim, alone: used by the desktop app (/v/:id?float) and by the vitrina's
 // floating window. It tells you the news in a bubble (done, or it needs you) with the
 // agent's own words, and you can poke it, or pick it up and drop it somewhere else.
+// On the desktop, when you are away from your AI, it calls you itself: it comes to the
+// front, hops to get your attention every few seconds, and the bubble waits for you.
 
 import { type Avatar, Glim, type Reaction, taskFromStatus } from '@glimo/glim';
 import type { GlimoStatus } from '@glimo/spec';
@@ -13,6 +15,11 @@ interface DesktopBridge {
   dragStart(): void;
   dragMove(): void;
   dragEnd(): void;
+  /**
+   * Tell the app there is news. If the person is away from their AI, the app brings the
+   * character to the front and answers true. Missing in older versions of the app.
+   */
+  announce?(): Promise<boolean>;
 }
 
 declare global {
@@ -21,7 +28,8 @@ declare global {
   }
 }
 
-type News = { kind: 'done' | 'waiting'; text: string; id: string };
+/** `stay`: you were away, so the character calls you and the bubble waits for the next status. */
+type News = { kind: 'done' | 'waiting'; text: string; id: string; stay: boolean };
 
 /** How long "done" stays in the bubble; "it needs you" stays until it no longer does. */
 const DONE_BUBBLE_MS = 8000;
@@ -64,13 +72,25 @@ export function FloatStage({
     previous.current = now;
     if (!now || !isNews(now.state)) return setNews(null);
     if (!before || (before.agent.id === now.agent.id && before.state === now.state)) return;
-    const fallback = now.state === 'done' ? text.float.done : text.float.needsYou;
-    setNews({ kind: now.state, text: now.say || fallback, id: key });
-    setReaction({ kind: now.state === 'done' ? 'cheer' : 'talk', id: Date.now() });
+    const kind = now.state;
+    const fallback = kind === 'done' ? text.float.done : text.float.needsYou;
+    const said = now.say || fallback;
+    setNews({ kind, text: said, id: key, stay: false });
+    setReaction({ kind: kind === 'done' ? 'cheer' : 'talk', id: Date.now() });
+    const announce = window.glimoDesktop?.announce;
+    if (!announce) return;
+    let current = true;
+    announce().then(
+      (away) => current && away && setNews({ kind, text: said, id: key, stay: true }),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
   }, [key]);
 
   useEffect(() => {
-    if (news?.kind !== 'done') return;
+    if (news?.kind !== 'done' || news.stay) return;
     const timer = setTimeout(() => setNews(null), DONE_BUBBLE_MS);
     return () => clearTimeout(timer);
   }, [news]);
@@ -131,6 +151,7 @@ export function FloatStage({
         type="button"
         className="float__body"
         data-hold={hold ?? undefined}
+        data-call={news?.stay ? '' : undefined}
         aria-label={label}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

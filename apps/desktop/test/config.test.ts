@@ -53,7 +53,13 @@ describe('parseSettings', () => {
     expect(parseSettings('not json')).toEqual(DEFAULT_SETTINGS);
     expect(
       parseSettings(JSON.stringify({ avatar: 'star', onTop: false, position: { x: 10, y: 20 } })),
-    ).toEqual({ avatar: 'star', onTop: false, position: { x: 10, y: 20 } });
+    ).toEqual({ ...DEFAULT_SETTINGS, avatar: 'star', onTop: false, position: { x: 10, y: 20 } });
+    expect(parseSettings(JSON.stringify({ watch: ['Code', 'claude'] })).watch).toEqual([
+      'Code',
+      'claude',
+    ]);
+    expect(parseSettings(JSON.stringify({ watch: [] })).watch).toEqual(['claude']);
+    expect(parseSettings(JSON.stringify({ watch: [3] })).watch).toEqual(['claude']);
     expect(parseSettings(JSON.stringify({ avatar: 'dragon', position: { x: 'a' } }))).toEqual(
       DEFAULT_SETTINGS,
     );

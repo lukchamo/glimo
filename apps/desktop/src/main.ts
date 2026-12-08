@@ -13,6 +13,7 @@ import {
   Menu,
   type MenuItemConstructorOptions,
   nativeImage,
+  powerMonitor,
   screen,
   shell,
   Tray,
@@ -26,6 +27,7 @@ import {
   type Settings,
   type Vitrina,
 } from './config.js';
+import { frontApp, isAway } from './presence.js';
 
 // Room for the character and, above it, the bubble with its news.
 const SIZE = { width: 220, height: 280 };
@@ -166,6 +168,7 @@ function createWindow(
   win.on('closed', () => {
     clearTimeout(retry);
     ipcMain.off('glimo:drag', onDrag);
+    ipcMain.removeHandler('glimo:announce');
   });
 
   // Dragging the character moves the window. The page only says start, move or end; where
@@ -187,6 +190,16 @@ function createWindow(
     }
   };
   ipcMain.on('glimo:drag', onDrag);
+
+  // News from the page. If you are away from your AI, the character comes to the front
+  // (without taking the keyboard from you) so it can call you; the page learns only yes or no.
+  ipcMain.handle('glimo:announce', async (event) => {
+    if (event.sender !== win.webContents) return false;
+    if (!isAway(await frontApp(), powerMonitor.getSystemIdleTime(), settings.watch)) return false;
+    win.showInactive();
+    win.moveTop();
+    return true;
+  });
 
   load();
   return win;

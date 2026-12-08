@@ -19,9 +19,16 @@ export interface Settings {
   onTop: boolean;
   /** Where the person left the window; null until they move it. */
   position: { x: number; y: number } | null;
+  /** Apps where the AI lives: while one is in front, the character keeps its news to itself. */
+  watch: string[];
 }
 
-export const DEFAULT_SETTINGS: Settings = { avatar: 'person', onTop: true, position: null };
+export const DEFAULT_SETTINGS: Settings = {
+  avatar: 'person',
+  onTop: true,
+  position: null,
+  watch: ['claude'],
+};
 
 const ID = /^v[0-9a-hjkmnp-tv-z]{24}$/;
 const DEFAULT_URL = 'https://glimo.dev';
@@ -85,6 +92,12 @@ export function parseSettings(text: string | null): Settings {
         position && Number.isInteger(position.x) && Number.isInteger(position.y)
           ? { x: position.x as number, y: position.y as number }
           : null,
+      watch:
+        Array.isArray(raw.watch) &&
+        raw.watch.length > 0 &&
+        raw.watch.every((app) => typeof app === 'string' && app.trim() !== '')
+          ? (raw.watch as string[])
+          : DEFAULT_SETTINGS.watch,
     };
   } catch {
     return DEFAULT_SETTINGS;
