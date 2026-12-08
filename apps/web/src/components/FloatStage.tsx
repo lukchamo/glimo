@@ -20,6 +20,8 @@ interface DesktopBridge {
    * character to the front and answers true. Missing in older versions of the app.
    */
   announce?(): Promise<boolean>;
+  /** Take a little walk; the app answers how many pixels (negative is left), 0 to stay. */
+  stroll?(): Promise<number>;
 }
 
 declare global {
@@ -36,6 +38,14 @@ const DONE_BUBBLE_MS = 8000;
 /** A press that moves less than this is a poke, not a drag. */
 const DRAG_SLOP = 4;
 const LAND_MS = 360;
+/** While nothing is going on, a little walk every two to five minutes. */
+const STROLL_EVERY_MS = [120_000, 300_000] as const;
+/** As long as the app takes to move the window (apps/desktop/src/stroll.ts). */
+const STROLL_MS = 1500;
+
+const motionOff = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+  document.documentElement.dataset.glimMotion === 'off';
 
 const isNews = (state: string): state is News['kind'] => state === 'done' || state === 'waiting';
 
@@ -54,6 +64,7 @@ export function FloatStage({
   const [news, setNews] = useState<News | null>(null);
   const [reaction, setReaction] = useState<{ kind: Reaction; id: number } | null>(null);
   const [hold, setHold] = useState<'drag' | 'land' | null>(null);
+  const [walk, setWalk] = useState<{ side: 'left' | 'right'; id: number } | null>(null);
   const previous = useRef<GlimoStatus | undefined>(undefined);
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
@@ -100,6 +111,30 @@ export function FloatStage({
     const timer = setTimeout(() => setHold(null), LAND_MS);
     return () => clearTimeout(timer);
   }, [hold]);
+
+  // Now and then, while it has nothing to tell you, it takes a few steps to one side and
+  // stops. Only on the desktop, never while you hold it, call you or prefer less motion.
+  const resting = agent !== undefined && (shown ?? agent.state) === 'idle' && !news?.stay && !hold;
+  useEffect(() => {
+    const stroll = window.glimoDesktop?.stroll;
+    if (!resting || walk || !stroll || motionOff()) return;
+    const [min, max] = STROLL_EVERY_MS;
+    const timer = setTimeout(
+      () =>
+        stroll().then(
+          (dx) => dx !== 0 && setWalk({ side: dx < 0 ? 'left' : 'right', id: Date.now() }),
+          () => {},
+        ),
+      min + Math.random() * (max - min),
+    );
+    return () => clearTimeout(timer);
+  }, [resting, walk]);
+
+  useEffect(() => {
+    if (!walk) return;
+    const timer = setTimeout(() => setWalk(null), STROLL_MS);
+    return () => clearTimeout(timer);
+  }, [walk]);
 
   // Pick it up and drop it: only the desktop app can move its window.
   const desktop = typeof window !== 'undefined' ? window.glimoDesktop : undefined;
@@ -152,6 +187,7 @@ export function FloatStage({
         className="float__body"
         data-hold={hold ?? undefined}
         data-call={news?.stay ? '' : undefined}
+        data-walk={walk?.side}
         aria-label={label}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

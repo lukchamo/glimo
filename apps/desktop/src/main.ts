@@ -28,6 +28,7 @@ import {
   type Vitrina,
 } from './config.js';
 import { frontApp, isAway } from './presence.js';
+import { planStroll, STEP_MIN, STROLL_MS, strollAt } from './stroll.js';
 
 // Room for the character and, above it, the bubble with its news.
 const SIZE = { width: 220, height: 280 };
@@ -169,6 +170,8 @@ function createWindow(
     clearTimeout(retry);
     ipcMain.off('glimo:drag', onDrag);
     ipcMain.removeHandler('glimo:announce');
+    ipcMain.removeHandler('glimo:stroll');
+    stopStroll();
   });
 
   // Dragging the character moves the window. The page only says start, move or end; where
@@ -177,6 +180,7 @@ function createWindow(
   const onDrag = (event: Electron.IpcMainEvent, step: unknown) => {
     if (event.sender !== win.webContents) return;
     if (step === 'start') {
+      stopStroll();
       grab = { cursor: screen.getCursorScreenPoint(), window: win.getPosition() };
     } else if (step === 'move' && grab) {
       const now = screen.getCursorScreenPoint();
@@ -199,6 +203,36 @@ function createWindow(
     win.showInactive();
     win.moveTop();
     return true;
+  });
+
+  // A little walk, when the page asks (now and then, while nothing is going on). The app
+  // decides how far: a few steps, near its spot, on the screen. The page only learns how
+  // many pixels and which way, to move its legs to match.
+  let walking: ReturnType<typeof setInterval> | undefined;
+  const stopStroll = () => {
+    clearInterval(walking);
+    walking = undefined;
+  };
+  ipcMain.handle('glimo:stroll', (event) => {
+    if (event.sender !== win.webContents || grab || walking || !win.isVisible()) return 0;
+    const [x = 0, y = 0] = win.getPosition();
+    const area = screen.getDisplayMatching(win.getBounds()).workArea;
+    const dx = planStroll({
+      x,
+      home: placeFor(settings).x,
+      left: area.x,
+      right: area.x + area.width,
+      width: SIZE.width,
+    });
+    if (Math.abs(dx) < STEP_MIN / 2) return 0;
+    const start = Date.now();
+    // A short, bounded animation (STROLL_MS), not a loop: it stops itself.
+    walking = setInterval(() => {
+      const elapsed = Date.now() - start;
+      win.setPosition(strollAt(x, dx, elapsed), y);
+      if (elapsed >= STROLL_MS) stopStroll();
+    }, 16);
+    return dx;
   });
 
   load();

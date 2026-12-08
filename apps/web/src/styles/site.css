@@ -1507,10 +1507,22 @@ input[type="range"] {
     animation: float-call 6s cubic-bezier(0.33, 1, 0.68, 1) infinite;
     transform-origin: 50% 100%;
   }
+  /* A little walk: four soft steps, leaning the way it goes. */
+  .float__body[data-walk] > * {
+    animation: float-step 375ms ease-in-out 4;
+    transform-origin: 50% 100%;
+  }
+  .float__body[data-walk="left"] {
+    --float-lean: -3deg;
+  }
+  .float__body[data-walk="right"] {
+    --float-lean: 3deg;
+  }
 }
 :root[data-glim-motion="off"] .float__bubble,
 :root[data-glim-motion="off"] .float__body,
-:root[data-glim-motion="off"] .float__body[data-call] > * {
+:root[data-glim-motion="off"] .float__body[data-call] > *,
+:root[data-glim-motion="off"] .float__body[data-walk] > * {
   animation: none !important;
 }
 @keyframes float-bubble {
@@ -1550,6 +1562,17 @@ input[type="range"] {
   12% {
     translate: 0 0;
     scale: 1.03 0.97;
+  }
+}
+@keyframes float-step {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: var(--float-lean);
+  }
+  50% {
+    translate: 0 -3px;
+    rotate: var(--float-lean);
   }
 }
 @keyframes float-land {
