@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import {
   app,
   BrowserWindow,
-  dialog,
   ipcMain,
   Menu,
   type MenuItemConstructorOptions,
@@ -23,6 +22,7 @@ import {
   type Avatar,
   floatUrl,
   parseSettings,
+  parseVitrinaLink,
   readVitrina,
   type Settings,
   type Vitrina,
@@ -37,32 +37,32 @@ const RETRY_MS = 5000;
 
 const COPY = {
   en: {
-    tooltip: 'Glimo',
+    tooltip: 'Glimo (beta)',
+    setup: 'Glimo: connect your vitrina',
+    change: 'Change the vitrina',
     character: 'Character',
     avatars: { person: 'Person', glim: 'Glim', star: 'Star', lighthouse: 'Lighthouse' },
     onTop: 'Always on top',
     open: 'Open the vitrina',
     reset: 'Move back to the corner',
     quit: 'Quit Glimo',
-    noVitrina: 'There is no vitrina yet',
-    noVitrinaDetail:
-      'Run "glimo init" in your project first, or set GLIMO_VITRINA, then open Glimo again.',
     offline: 'I cannot reach your vitrina',
-    offlineDetail: 'Start it with "pnpm.cmd dev" in the project folder. I will show up by myself.',
+    offlineDetail:
+      'Check your connection. If your vitrina runs on this computer, start it ("pnpm.cmd dev"). I will show up by myself.',
   },
   es: {
-    tooltip: 'Glimo',
+    tooltip: 'Glimo (beta)',
+    setup: 'Glimo: conecta tu vitrina',
+    change: 'Cambiar de vitrina',
     character: 'Personaje',
     avatars: { person: 'Persona', glim: 'Glim', star: 'Estrella', lighthouse: 'Faro' },
     onTop: 'Siempre encima',
     open: 'Abrir la vitrina',
     reset: 'Volver a la esquina',
     quit: 'Salir de Glimo',
-    noVitrina: 'Todavía no hay una vitrina',
-    noVitrinaDetail:
-      'Primero ejecuta "glimo init" en tu proyecto, o define GLIMO_VITRINA, y vuelve a abrir Glimo.',
     offline: 'No encuentro tu vitrina',
-    offlineDetail: 'Enciéndela con "pnpm.cmd dev" en la carpeta del proyecto. Aparezco solo.',
+    offlineDetail:
+      'Revisa tu conexión. Si tu vitrina corre en este PC, enciéndela ("pnpm.cmd dev"). Aparezco solo.',
   },
 } as const;
 
@@ -239,6 +239,61 @@ function createWindow(
   return win;
 }
 
+// ---------- first run: ask for the vitrina ----------
+
+/**
+ * A small window where the person pastes their vitrina link. Resolves with the vitrina, or
+ * null if they close it. Only the address is kept, never the key after the #.
+ */
+// While the first-run window closes, the character's window does not exist yet: that is
+// not "every window closed", so the app must not quit then.
+let asking = false;
+
+function askVitrina(settings: Settings): Promise<Vitrina | null> {
+  asking = true;
+  return new Promise((resolve) => {
+    const setup = new BrowserWindow({
+      width: 480,
+      height: 560,
+      resizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      title: copy().setup,
+      icon: join(import.meta.dirname, '..', 'assets', 'icon.png'),
+      autoHideMenuBar: true,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        preload: join(import.meta.dirname, 'setup.cjs'),
+        devTools: !app.isPackaged,
+      },
+    });
+    setup.setMenu(null);
+    setup.webContents.on('will-navigate', (event) => event.preventDefault());
+    setup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+    let chosen: Vitrina | null = null;
+    ipcMain.handle('glimo:setup', (event, link: unknown) => {
+      if (event.sender !== setup.webContents || typeof link !== 'string') return false;
+      chosen = parseVitrinaLink(link);
+      if (!chosen) return false;
+      settings.vitrina = chosen;
+      saveSettings(settings);
+      setup.close();
+      return true;
+    });
+    setup.on('closed', () => {
+      ipcMain.removeHandler('glimo:setup');
+      setImmediate(() => {
+        asking = false;
+      });
+      resolve(chosen);
+    });
+    void setup.loadFile(join(import.meta.dirname, '..', 'assets', 'setup.html'));
+  });
+}
+
 // ---------- the tray: everything that is not the character ----------
 
 function trayMenu(win: BrowserWindow, vitrina: Vitrina, settings: Settings, tray: Tray): Menu {
@@ -283,6 +338,15 @@ function trayMenu(win: BrowserWindow, vitrina: Vitrina, settings: Settings, tray
     },
     { type: 'separator' },
     { label: text.open, click: () => void shell.openExternal(`${vitrina.url}/v/${vitrina.id}`) },
+    {
+      label: text.change,
+      click: async () => {
+        if (!(await askVitrina(settings))) return;
+        // Start again with the new vitrina: simpler and surer than rewiring everything.
+        app.relaunch();
+        app.exit(0);
+      },
+    },
     { type: 'separator' },
     { label: text.quit, role: 'quit' },
   ];
@@ -299,19 +363,16 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   void app.whenReady().then(async () => {
-    const vitrina = readVitrina(process.env, process.cwd());
+    const settings = loadSettings();
+    // A project's .glimo/config.json (or GLIMO_VITRINA) first; then the one pasted before;
+    // and the first time, ask for it.
+    const vitrina =
+      readVitrina(process.env, process.cwd()) ?? settings.vitrina ?? (await askVitrina(settings));
     if (!vitrina) {
-      const text = copy();
-      await dialog.showMessageBox({
-        type: 'info',
-        message: text.noVitrina,
-        detail: text.noVitrinaDetail,
-      });
       app.quit();
       return;
     }
 
-    const settings = loadSettings();
     // Said once per outage, and again if you open Glimo while it is still out.
     let offline = false;
     const warn = () => {
@@ -344,5 +405,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   // The tray keeps the app alive; closing the window from outside ends it.
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => {
+    if (!asking) app.quit();
+  });
 }

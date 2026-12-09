@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    />
+    <title>Glimo</title>
+    <link rel="stylesheet" href="setup.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon.png" alt="" width="56" height="56" />
+        <div>
+          <h1 data-text="title">Glimo for your desktop</h1>
+          <p class="beta" data-text="beta">Beta</p>
+        </div>
+      </header>
+      <p class="note" data-text="only">For now it works with Claude Code only.</p>
+      <ol>
+        <li data-text="step1">In your project, create a vitrina with "glimo init".</li>
+        <li data-text="step2">Connect Claude Code with "glimo connect claude".</li>
+        <li data-text="step3">Paste here the vitrina link that "glimo init" gave you.</li>
+      </ol>
+      <form>
+        <label for="link" data-text="label">Your vitrina link</label>
+        <input id="link" type="url" required autocomplete="off" spellcheck="false"
+          placeholder="https://glimo.dev/v/..." aria-describedby="error" />
+        <p id="error" class="error" role="alert"></p>
+        <button type="submit" data-text="save">Show my glim</button>
+      </form>
+      <p class="small" data-text="key">Only the address is kept. The key after the # is never saved.</p>
+    </main>
+    <script src="setup.js"></script>
+  </body>
+</html>

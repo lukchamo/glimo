@@ -19,8 +19,10 @@ export interface Settings {
   onTop: boolean;
   /** Where the person left the window; null until they move it. */
   position: { x: number; y: number } | null;
-  /** Apps where the AI lives: while one is in front, the character keeps its news to itself. */
+  /** Apps where the AI lives: when none is in front, the character calls you with its news. */
   watch: string[];
+  /** The vitrina the person pasted the first time, for an installed app with no project. */
+  vitrina: Vitrina | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onTop: true,
   position: null,
   watch: ['claude'],
+  vitrina: null,
 };
 
 const ID = /^v[0-9a-hjkmnp-tv-z]{24}$/;
@@ -71,6 +74,23 @@ export function readVitrina(env: NodeJS.ProcessEnv, cwd: string): Vitrina | null
   return url && typeof id === 'string' && ID.test(id) ? { url, id } : null;
 }
 
+/**
+ * The vitrina in a link the person pasted, like the one "glimo init" prints
+ * (https://glimo.dev/v/<id>#k=...). Only the address and the id are kept: the key after
+ * the # is dropped, because watching does not need it.
+ */
+export function parseVitrinaLink(text: string): Vitrina | null {
+  let link: URL;
+  try {
+    link = new URL(text.trim());
+  } catch {
+    return null;
+  }
+  const url = httpUrl(link.origin);
+  const id = /^\/v\/([^/]+)\/?$/.exec(link.pathname)?.[1];
+  return url && id && ID.test(id) ? { url, id } : null;
+}
+
 /** The page the window shows: the vitrina's float view, only the character. */
 export function floatUrl({ url, id }: Vitrina, avatar: Avatar): string {
   const page = new URL(`/v/${id}`, url);
@@ -98,6 +118,12 @@ export function parseSettings(text: string | null): Settings {
         raw.watch.every((app) => typeof app === 'string' && app.trim() !== '')
           ? (raw.watch as string[])
           : DEFAULT_SETTINGS.watch,
+      vitrina:
+        raw.vitrina && typeof raw.vitrina === 'object'
+          ? parseVitrinaLink(
+              `${(raw.vitrina as Partial<Vitrina>).url}/v/${(raw.vitrina as Partial<Vitrina>).id}`,
+            )
+          : null,
     };
   } catch {
     return DEFAULT_SETTINGS;
