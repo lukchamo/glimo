@@ -71,6 +71,16 @@ export function FloatStage({
 
   const react = (kind: Reaction) => setReaction({ kind, id: Date.now() });
 
+  // Woken by news after a long doze: a little nod, as if it heard you.
+  const slept = useRef(false);
+  useEffect(() => {
+    if (shown === 'sleeping') slept.current = true;
+    else if (shown && slept.current) {
+      slept.current = false;
+      setReaction({ kind: 'nod', id: Date.now() });
+    }
+  }, [shown]);
+
   // News is a change into done or waiting. The first status the page sees is not news:
   // opening the window should not announce something that happened an hour ago.
   // The effect runs once per new status (`key`) and reads the rest from `latest`.

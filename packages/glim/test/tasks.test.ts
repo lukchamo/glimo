@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { SETTLE_MS, settledState, showsTask, taskFromStatus, taskFromTool } from '../src/tasks.js';
+import {
+  DOZE_MS,
+  nextSettle,
+  SETTLE_MS,
+  settledState,
+  showsTask,
+  taskFromStatus,
+  taskFromTool,
+} from '../src/tasks.js';
 
 describe('taskFromTool', () => {
   it('reads what the agent does from the tool name', () => {
@@ -60,9 +68,24 @@ describe('settledState', () => {
     expect(settledState({ state: 'done', updatedAt: at }, t + SETTLE_MS)).toBe('idle');
   });
 
+  it('dozes off after a long time with no news, when it was free', () => {
+    expect(settledState({ state: 'idle', updatedAt: at }, t + DOZE_MS - 1)).toBe('idle');
+    expect(settledState({ state: 'idle', updatedAt: at }, t + DOZE_MS)).toBe('sleeping');
+    expect(settledState({ state: 'done', updatedAt: at }, t + DOZE_MS)).toBe('sleeping');
+  });
+
   it('never changes any other state, however old', () => {
     for (const state of ['waiting', 'blocked', 'working', 'thinking', 'tired'] as const) {
-      expect(settledState({ state, updatedAt: at }, t + 10 * SETTLE_MS)).toBe(state);
+      expect(settledState({ state, updatedAt: at }, t + 10 * DOZE_MS)).toBe(state);
     }
+    expect(settledState({ state: 'idle', updatedAt: 'not a date' }, t)).toBe('idle');
+  });
+
+  it('says when the shown state will change next', () => {
+    expect(nextSettle({ state: 'done', updatedAt: at }, t)).toBe(SETTLE_MS);
+    expect(nextSettle({ state: 'done', updatedAt: at }, t + SETTLE_MS)).toBe(DOZE_MS - SETTLE_MS);
+    expect(nextSettle({ state: 'idle', updatedAt: at }, t + 1000)).toBe(DOZE_MS - 1000);
+    expect(nextSettle({ state: 'idle', updatedAt: at }, t + DOZE_MS)).toBeNull();
+    expect(nextSettle({ state: 'working', updatedAt: at }, t)).toBeNull();
   });
 });

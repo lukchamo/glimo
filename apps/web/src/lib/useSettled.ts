@@ -1,23 +1,25 @@
 // The state a floating glim shows: "done" is news for a while (SETTLE_MS), then the agent
 // is simply free again and goes back to its idle round (coffee, thinking, notes, a wave).
-// One timer per done, not a loop: it fires once, when the check mark should go.
+// After a long time with no news at all (DOZE_MS) it dozes off, and any news wakes it.
+// One timer per change, not a loop: it fires once, when the shown state should change.
 
-import { SETTLE_MS, settledState } from '@glimo/glim';
+import { nextSettle, settledState } from '@glimo/glim';
 import type { GlimoStatus, GlimState } from '@glimo/spec';
 import { useEffect, useReducer } from 'react';
 
 export function useSettled(agent: GlimoStatus | undefined): GlimState | undefined {
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const [tick, rerender] = useReducer((n: number) => n + 1, 0);
   const state = agent?.state;
   const updatedAt = agent?.updatedAt;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` schedules the next change after each one.
   useEffect(() => {
-    if (state !== 'done' || !updatedAt) return;
-    const wait = Date.parse(updatedAt) + SETTLE_MS - Date.now();
-    if (!(wait > 0)) return;
+    if (!state || !updatedAt) return;
+    const wait = nextSettle({ state, updatedAt }, Date.now());
+    if (wait === null) return;
     const timer = setTimeout(rerender, wait + 50);
     return () => clearTimeout(timer);
-  }, [state, updatedAt]);
+  }, [state, updatedAt, tick]);
 
   return agent ? settledState(agent, Date.now()) : undefined;
 }

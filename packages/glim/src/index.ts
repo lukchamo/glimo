@@ -16,7 +16,9 @@ export {
 } from './reactions.js';
 export { hash, prng, type Rhythm, rhythmFor } from './seed.js';
 export {
+  DOZE_MS,
   type GlimTask,
+  nextSettle,
   SETTLE_MS,
   settledState,
   showsTask,
