@@ -1519,6 +1519,19 @@ input[type="range"] {
     --float-lean: 3deg;
   }
 }
+/*
+ * On the desktop, hopping is how it calls you. Waiting while you are here (no call), it
+ * stays calm: the yellow body, its eyes, the bubble and the name still say it waits for you.
+ */
+.float__body:not([data-call]) .glim[data-state="waiting"] :is(.glim__actor, .glim__ground),
+.float__body:not([data-call]) .glim[data-avatar="lighthouse"][data-state="waiting"] .glim__lamp {
+  animation: none;
+}
+.float__body:not([data-call])
+  .glim[data-alive][data-avatar="star"][data-state="waiting"]
+  .glim__shape {
+  animation: glim-star-sway 5.6s ease-in-out var(--glim-breathe-delay) infinite alternate;
+}
 :root[data-glim-motion="off"] .float__bubble,
 :root[data-glim-motion="off"] .float__body,
 :root[data-glim-motion="off"] .float__body[data-call] > *,

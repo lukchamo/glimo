@@ -44,34 +44,6 @@ h1 {
   margin: 20px 0 8px;
   font-weight: 600;
 }
-ol {
-  margin: 0 0 20px;
-  padding-left: 20px;
-  color: var(--muted);
-}
-label {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 600;
-}
-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font: inherit;
-  color: inherit;
-  background: #fff;
-}
-input:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--ultramar);
-  outline-offset: 2px;
-}
-input[aria-invalid="true"] {
-  border-color: var(--error);
-}
 .error {
   min-height: 1.5em;
   margin: 6px 0;
@@ -93,10 +65,25 @@ button {
 button:active {
   scale: 0.97;
 }
-.small {
-  margin: 18px 0 0;
+p {
+  margin: 0 0 12px;
+}
+.muted {
   color: var(--muted);
-  font-size: 13px;
+}
+.buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 22px;
+}
+button.quiet {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
   button {

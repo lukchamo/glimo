@@ -1,17 +1,17 @@
 {
   "name": "@glimo/desktop",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.4",
   "private": true,
   "description": "Glimo on your desktop: your agent's glim, standing on the screen while you work.",
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "start": "tsc -p tsconfig.build.json && electron .",
+    "build": "node scripts/bundle.mjs && tsc -p tsconfig.build.json",
+    "start": "node scripts/bundle.mjs && tsc -p tsconfig.build.json && electron .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dist": "tsc -p tsconfig.build.json && electron-builder --win nsis"
+    "dist": "pnpm --filter @glimo/web build && node scripts/bundle.mjs --site && tsc -p tsconfig.build.json && electron-builder --win nsis"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
@@ -44,6 +44,16 @@
       "perMachine": false,
       "shortcutName": "Glimo",
       "artifactName": "Glimo-Setup-${version}.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "web",
+        "to": "web"
+      },
+      {
+        "from": "hook",
+        "to": "hook"
+      }
+    ]
   }
 }

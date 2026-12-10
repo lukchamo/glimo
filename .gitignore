@@ -15,3 +15,5 @@ playwright-report/
 *.log
 .glimo/
 apps/desktop/release/
+apps/desktop/web/
+apps/desktop/hook/glimo.mjs

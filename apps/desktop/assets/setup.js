@@ -1,30 +1,32 @@
-// The first-run window: the person pastes their vitrina link. The app (setup.cts) checks it
-// and keeps only the address; this page never sees anything but its own text.
+// The welcome window: one button connects Claude Code (the app does the work, see
+// src/claude.ts), another leaves it for later. Nothing changes until the person clicks.
 
 const COPY = {
   en: {
     title: 'Glimo for your desktop',
     beta: 'Beta',
     only: 'For now it works with Claude Code only.',
-    step1: 'In your project, create a vitrina with "glimo init".',
-    step2: 'Connect Claude Code with "glimo connect claude".',
-    step3: 'Paste here the vitrina link that "glimo init" gave you.',
-    label: 'Your vitrina link',
-    save: 'Show my glim',
-    key: 'Only the address is kept. The key after the # is never saved.',
-    wrong: 'That does not look like a vitrina link. It looks like https://glimo.dev/v/ and a code.',
+    what: 'I show what Claude Code is doing, right here on your desktop.',
+    how: 'To do that I add a few hooks to your Claude Code settings. Only the moment and the kind of tool travel, never your prompts, files or answers, and nothing leaves this computer.',
+    connect: 'Connect with Claude Code',
+    later: 'Not now',
+    failed: 'I could not connect it. You can try again from my icon, next to the clock.',
+    ready: 'Done. Restart Claude Code and I will start showing what it does.',
+    undo: 'You can disconnect it any time from my icon, next to the clock.',
+    ok: 'Got it',
   },
   es: {
     title: 'Glimo para tu escritorio',
     beta: 'Beta',
     only: 'Por ahora solo funciona con Claude Code.',
-    step1: 'En tu proyecto, crea una vitrina con "glimo init".',
-    step2: 'Conecta Claude Code con "glimo connect claude".',
-    step3: 'Pega aquí el enlace de la vitrina que te dio "glimo init".',
-    label: 'El enlace de tu vitrina',
-    save: 'Mostrar mi glim',
-    key: 'Solo se guarda la dirección. La llave que va después del # nunca se guarda.',
-    wrong: 'Eso no parece el enlace de una vitrina. Se ve como https://glimo.dev/v/ y un código.',
+    what: 'Te muestro lo que está haciendo Claude Code, aquí en tu escritorio.',
+    how: 'Para eso agrego unos avisos a la configuración de tu Claude Code. Solo viaja el momento y el tipo de herramienta, nunca tus mensajes, archivos ni respuestas, y nada sale de este computador.',
+    connect: 'Conectar con Claude Code',
+    later: 'Ahora no',
+    failed: 'No pude conectarlo. Puedes intentarlo otra vez desde mi ícono, junto al reloj.',
+    ready: 'Listo. Reinicia Claude Code y empiezo a mostrar lo que hace.',
+    undo: 'Puedes desconectarlo cuando quieras desde mi ícono, junto al reloj.',
+    ok: 'Entendido',
   },
 };
 
@@ -35,18 +37,22 @@ for (const node of document.querySelectorAll('[data-text]')) {
   node.textContent = text[node.dataset.text];
 }
 
-const form = document.querySelector('form');
-const input = document.querySelector('#link');
+const connect = document.querySelector('#connect');
 const error = document.querySelector('#error');
-input.focus();
+connect.focus();
 
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
+connect.addEventListener('click', async () => {
+  connect.disabled = true;
   error.textContent = '';
-  const ok = await window.glimoSetup.save(input.value);
-  if (!ok) {
-    error.textContent = text.wrong;
-    input.setAttribute('aria-invalid', 'true');
-    input.focus();
+  const ok = await window.glimoSetup.connect().catch(() => false);
+  if (ok) {
+    document.querySelector('#ask').hidden = true;
+    document.querySelector('#done').hidden = false;
+    document.querySelector('#ok').focus();
+  } else {
+    error.textContent = text.failed;
+    connect.disabled = false;
   }
 });
+document.querySelector('#later').addEventListener('click', () => window.glimoSetup.close());
+document.querySelector('#ok').addEventListener('click', () => window.glimoSetup.close());

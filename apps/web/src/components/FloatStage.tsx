@@ -20,6 +20,8 @@ interface DesktopBridge {
    * character to the front and answers true. Missing in older versions of the app.
    */
   announce?(): Promise<boolean>;
+  /** Called once when you come back to your AI while the character calls you. Returns an unsubscribe. */
+  onBack?(listener: () => void): () => void;
   /** Take a little walk; the app answers how many pixels (negative is left), 0 to stay. */
   stroll?(): Promise<number>;
 }
@@ -109,6 +111,15 @@ export function FloatStage({
       current = false;
     };
   }, [key]);
+
+  // You came back to your AI: it stops calling. The bubble stays as it would have if you
+  // had been there ("done" fades after a while, "it needs you" waits for the next status).
+  const calling = news?.stay === true;
+  useEffect(() => {
+    const onBack = window.glimoDesktop?.onBack;
+    if (!calling || !onBack) return;
+    return onBack(() => setNews((now) => (now?.stay ? { ...now, stay: false } : now)));
+  }, [calling]);
 
   useEffect(() => {
     if (news?.kind !== 'done' || news.stay) return;

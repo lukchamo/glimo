@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appName, frontApp, IDLE_AWAY_SECONDS, isAway } from '../src/presence.js';
+import { appName, frontApp, IDLE_AWAY_SECONDS, isAway, watchFront } from '../src/presence.js';
 
 const watch = ['claude'];
 
@@ -12,6 +12,11 @@ describe('isAway', () => {
   it('you are away when another app is in front', () => {
     expect(isAway('brave', 0, watch)).toBe(true);
     expect(isAway('Spotify', 3, watch)).toBe(true);
+  });
+
+  it('watching your AI work without touching anything for a few minutes is being here', () => {
+    expect(isAway('claude', 144, watch)).toBe(false);
+    expect(isAway('claude', IDLE_AWAY_SECONDS - 1, watch)).toBe(false);
   });
 
   it('you are away when nobody has touched the computer for a while, even with the AI in front', () => {
@@ -39,5 +44,29 @@ describe('appName', () => {
 describe('frontApp', () => {
   it('says it does not know on systems it cannot ask', async () => {
     await expect(frontApp('linux')).resolves.toBeNull();
+  });
+});
+
+describe('watchFront', () => {
+  it.runIf(process.platform === 'win32')(
+    'keeps saying which program is in front until it is stopped',
+    async () => {
+      const names: string[] = [];
+      const stop = watchFront((name) => names.push(name));
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      stop();
+      const seen = names.length;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(seen).toBeGreaterThanOrEqual(1);
+      expect(names.length).toBe(seen);
+    },
+    10_000,
+  );
+
+  it('does nothing where the system cannot say', () => {
+    const stop = watchFront(() => {
+      throw new Error('never');
+    }, 'linux');
+    stop();
   });
 });

@@ -6,7 +6,7 @@ import {
   DEFAULT_SETTINGS,
   floatUrl,
   parseSettings,
-  parseVitrinaLink,
+  projectVitrina,
   readVitrina,
 } from '../src/config.js';
 
@@ -72,32 +72,14 @@ describe('parseSettings', () => {
   });
 });
 
-describe('parseVitrinaLink', () => {
-  it('keeps the address and the id, never the key', () => {
-    const vitrina = parseVitrinaLink(`  http://localhost:8787/v/${ID}#k=gk_secret `);
-    expect(vitrina).toEqual({ url: 'http://localhost:8787', id: ID });
-    expect(JSON.stringify(vitrina)).not.toContain('gk_');
-    expect(parseVitrinaLink(`https://glimo.dev/v/${ID}/?float`)).toEqual({
-      url: 'https://glimo.dev',
-      id: ID,
-    });
+describe('projectVitrina', () => {
+  const env = { GLIMO_URL: 'http://localhost:8787', GLIMO_VITRINA: 'v0123456789abcdefghjkmnpq' };
+
+  it('uses the project while developing Glimo', () => {
+    expect(projectVitrina(false, env, process.cwd())?.id).toBe(env.GLIMO_VITRINA);
   });
 
-  it('refuses anything that is not a vitrina link', () => {
-    for (const text of [
-      '',
-      'hola',
-      `file:///v/${ID}`,
-      'https://glimo.dev/v/../../etc',
-      `https://glimo.dev/x/${ID}`,
-    ]) {
-      expect(parseVitrinaLink(text)).toBeNull();
-    }
-  });
-
-  it('is remembered in the settings, and only if it is valid', () => {
-    const saved = { vitrina: { url: 'http://localhost:8787', id: ID } };
-    expect(parseSettings(JSON.stringify(saved)).vitrina).toEqual(saved.vitrina);
-    expect(parseSettings(JSON.stringify({ vitrina: { url: 'x', id: '1' } })).vitrina).toBeNull();
+  it('never, once installed, even when opened from inside a project', () => {
+    expect(projectVitrina(true, env, process.cwd())).toBeNull();
   });
 });

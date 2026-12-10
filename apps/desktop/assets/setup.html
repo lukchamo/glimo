@@ -18,20 +18,23 @@
           <p class="beta" data-text="beta">Beta</p>
         </div>
       </header>
-      <p class="note" data-text="only">For now it works with Claude Code only.</p>
-      <ol>
-        <li data-text="step1">In your project, create a vitrina with "glimo init".</li>
-        <li data-text="step2">Connect Claude Code with "glimo connect claude".</li>
-        <li data-text="step3">Paste here the vitrina link that "glimo init" gave you.</li>
-      </ol>
-      <form>
-        <label for="link" data-text="label">Your vitrina link</label>
-        <input id="link" type="url" required autocomplete="off" spellcheck="false"
-          placeholder="https://glimo.dev/v/..." aria-describedby="error" />
+      <section id="ask">
+        <p class="note" data-text="only">For now it works with Claude Code only.</p>
+        <p data-text="what">I show what Claude Code is doing, right here on your desktop.</p>
+        <p class="muted" data-text="how">To do that I add a few hooks to your Claude Code settings. Only the moment and the kind of tool travel, never your prompts, files or answers, and nothing leaves this computer.</p>
+        <div class="buttons">
+          <button type="button" id="connect" data-text="connect">Connect with Claude Code</button>
+          <button type="button" id="later" class="quiet" data-text="later">Not now</button>
+        </div>
         <p id="error" class="error" role="alert"></p>
-        <button type="submit" data-text="save">Show my glim</button>
-      </form>
-      <p class="small" data-text="key">Only the address is kept. The key after the # is never saved.</p>
+      </section>
+      <section id="done" hidden>
+        <p class="note" data-text="ready">Done. Restart Claude Code and I will start showing what it does.</p>
+        <p class="muted" data-text="undo">You can disconnect it any time from my icon, next to the clock.</p>
+        <div class="buttons">
+          <button type="button" id="ok" data-text="ok">Got it</button>
+        </div>
+      </section>
     </main>
     <script src="setup.js"></script>
   </body>
