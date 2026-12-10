@@ -1,6 +1,5 @@
-// The state a floating glim shows: "done" is news for a while (SETTLE_MS) and "tired" a moment
-// (REST_MS), then the agent is simply free again and goes back to its idle round (coffee,
-// thinking, notes, a wave).
+// The state a floating glim shows: "done" is news for a while (SETTLE_MS), then the agent
+// is simply free again and goes back to its idle round (coffee, thinking, notes, a wave).
 // After a long time with no news at all (DOZE_MS) it dozes off, and any news wakes it.
 // One timer per change, not a loop: it fires once, when the shown state should change.
 

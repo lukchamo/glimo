@@ -19,7 +19,6 @@ export {
   DOZE_MS,
   type GlimTask,
   nextSettle,
-  REST_MS,
   SETTLE_MS,
   settledState,
   showsTask,

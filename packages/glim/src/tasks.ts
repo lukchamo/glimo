@@ -66,24 +66,19 @@ export function taskFromStatus(status: Pick<GlimoStatus, 'state' | 'tools'>): Gl
 
 /** How long "done" stays news. After that the agent is simply free again. */
 export const SETTLE_MS = 45_000;
-/**
- * How long "tired" shows with no news. Tired is a moment (a conversation being compacted, a
- * limit reached), not a place to stay: if nothing else is said, the agent is free again.
- */
-export const REST_MS = 10 * 60_000;
 /** After this long with no news at all, a free agent dozes off and shows as sleeping. */
 export const DOZE_MS = 20 * 60_000;
 
 /** When each state, left with no news, stops showing and the agent is free (idle). */
-const FREE_AFTER: Partial<Record<GlimState, number>> = { idle: 0, done: SETTLE_MS, tired: REST_MS };
+const FREE_AFTER: Partial<Record<GlimState, number>> = { idle: 0, done: SETTLE_MS };
 
 /**
- * The state to show at `now`. A done older than SETTLE_MS, or a tired older than REST_MS,
- * shows as idle, so a check mark or an empty battery does not stay up for hours while nobody
- * writes. A free agent that has said nothing for DOZE_MS shows as sleeping: it is not working
+ * The state to show at `now`. A done older than SETTLE_MS shows as idle, so the check mark
+ * does not stay up for hours while nobody writes. A free agent that has said nothing for DOZE_MS shows as sleeping: it is not working
  * and nothing is coming, which is what sleeping means. Any news wakes it. Every other state
- * (working, thinking, waiting, blocked) is shown as it came, however old: a long task is
- * still a task, and a question still waits for you. Pure, so the vitrina can call it on
+ * (working, thinking, waiting, blocked, tired) is shown as it came, however old: a long task
+ * is still a task, a question still waits for you, and an agent out of usage stays out of
+ * usage until it says otherwise. Pure, so the vitrina can call it on
  * every render.
  */
 export function settledState(

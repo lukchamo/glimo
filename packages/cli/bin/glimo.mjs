@@ -137,7 +137,10 @@ const HOOK_SAY = {
     tool: 'Working',
     waiting: "I'm waiting for you",
     stop: 'Done, your turn',
-    compact: 'Tidying up my memory',
+    compact: 'Summarizing our conversation',
+    limit: "I ran out of usage for now. I'll be back when your limit resets",
+    resume: 'Your limit reset: back to work',
+    failed: 'Something went wrong and I had to stop',
     end: 'See you later',
   },
   es: {
@@ -153,7 +156,10 @@ const HOOK_SAY = {
     tool: 'Trabajando',
     waiting: 'Te estoy esperando',
     stop: 'Terminé, te toca',
-    compact: 'Ordenando mi memoria',
+    compact: 'Resumiendo la conversación',
+    limit: 'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
+    resume: 'Se reinició tu límite: sigo trabajando',
+    failed: 'Algo falló y tuve que parar',
     end: 'Hasta luego',
   },
 };
@@ -208,12 +214,24 @@ export function claudeHookStatus(event, { agent = 'claude-code', locale = 'en' }
         ...(tool ? { tools: [tool.slice(0, 64)] } : {}),
       };
     }
-    case 'Notification':
+    case 'Notification': {
+      // Usage limits: the task picks up again by itself, or it keeps waiting for the reset.
+      const kind = event.notification_type;
+      if (kind === 'quota_auto_resume_fired') return { ...base, state: 'working', say: say.resume };
+      if (kind === 'quota_auto_resume_disabled') return { ...base, state: 'tired', say: say.limit };
       return { ...base, state: 'waiting', say: say.waiting };
+    }
     case 'Stop':
       return { ...base, state: 'done', say: say.stop };
+    case 'StopFailure':
+      // Out of usage is "tired" (an empty battery) until Claude Code works again. Any other
+      // error stopped the turn: it needs you.
+      return event.error === 'rate_limit'
+        ? { ...base, state: 'tired', say: say.limit }
+        : { ...base, state: 'blocked', say: say.failed };
     case 'PreCompact':
-      return { ...base, state: 'tired', say: say.compact };
+      // Summarizing the conversation is work, not tiredness: the battery means out of usage.
+      return { ...base, state: 'working', say: say.compact };
     case 'SessionEnd':
       return { ...base, state: 'sleeping', say: say.end };
     default:
@@ -228,6 +246,7 @@ const HOOK_EVENTS = {
   PreToolUse: '*',
   Notification: undefined,
   Stop: undefined,
+  StopFailure: undefined,
   PreCompact: undefined,
   SessionEnd: undefined,
 };

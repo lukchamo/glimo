@@ -33,7 +33,7 @@ declare global {
 }
 
 /** `stay`: you were away, so the character calls you and the bubble waits for the next status. */
-type News = { kind: 'done' | 'waiting'; text: string; id: string; stay: boolean };
+type News = { kind: 'done' | 'waiting' | 'tired'; text: string; id: string; stay: boolean };
 
 /** How long "done" stays in the bubble; "it needs you" stays until it no longer does. */
 const DONE_BUBBLE_MS = 8000;
@@ -49,7 +49,8 @@ const motionOff = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
   document.documentElement.dataset.glimMotion === 'off';
 
-const isNews = (state: string): state is News['kind'] => state === 'done' || state === 'waiting';
+const isNews = (state: string): state is News['kind'] =>
+  state === 'done' || state === 'waiting' || state === 'tired';
 
 export function FloatStage({
   agent,
@@ -83,8 +84,9 @@ export function FloatStage({
     }
   }, [shown]);
 
-  // News is a change into done or waiting. The first status the page sees is not news:
-  // opening the window should not announce something that happened an hour ago.
+  // News is a change into done, waiting or tired (out of usage). The first status the page
+  // sees is not news: opening the window should not announce something that happened an hour
+  // ago. Being out of usage is the exception: it is still true, so it always says so.
   // The effect runs once per new status (`key`) and reads the rest from `latest`.
   const latest = useRef({ agent, copy });
   latest.current = { agent, copy };
@@ -94,11 +96,18 @@ export function FloatStage({
     const before = previous.current;
     previous.current = now;
     if (!now || !isNews(now.state)) return setNews(null);
-    if (!before || (before.agent.id === now.agent.id && before.state === now.state)) return;
     const kind = now.state;
-    const fallback = kind === 'done' ? text.float.done : text.float.needsYou;
-    const said = now.say || fallback;
+    const same = before && before.agent.id === now.agent.id && before.state === kind;
+    if (same || (!before && kind !== 'tired')) return;
+    const fallback = {
+      done: text.float.done,
+      waiting: text.float.needsYou,
+      tired: text.float.outOfUsage,
+    };
+    const said = now.say || fallback[kind];
     setNews({ kind, text: said, id: key, stay: false });
+    // Out of usage: it tells you, but it does not cheer, talk or call you. Nothing to do now.
+    if (kind === 'tired') return;
     setReaction({ kind: kind === 'done' ? 'cheer' : 'talk', id: Date.now() });
     const announce = window.glimoDesktop?.announce;
     if (!announce) return;

@@ -160,6 +160,7 @@ const en = {
     avatars: { glim: 'Glim', star: 'Star', lighthouse: 'Lighthouse', person: 'Person' },
     done: 'Done, your turn',
     needsYou: 'I need you for a moment',
+    outOfUsage: "I ran out of usage for now. I'll be back when your limit resets",
   },
   playground: {
     title: 'Playground',
@@ -381,6 +382,7 @@ const es: Dict = {
     avatars: { glim: 'Glim', star: 'Estrella', lighthouse: 'Faro', person: 'Persona' },
     done: 'Terminé, te toca',
     needsYou: 'Te necesito un momento',
+    outOfUsage: 'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
   },
   playground: {
     title: 'Playground',

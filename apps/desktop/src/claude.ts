@@ -52,7 +52,9 @@ function readSettings(file: string): Record<string, unknown> | null {
 
 /**
  * Adds (or removes) the hooks in Claude Code's settings file. False when the file is there
- * but is not valid JSON: then it is left untouched, never overwritten.
+ * but is not valid JSON: then it is left untouched, never overwritten. When the hooks are
+ * already as they should be the file is not written at all, so the app can call this on
+ * every start to add the moments a newer version listens to.
  */
 export function setConnected(
   file: string,
@@ -62,8 +64,10 @@ export function setConnected(
 ): boolean {
   const settings = readSettings(file);
   if (!settings) return false;
+  const next = `${JSON.stringify(withHooks(settings, command, { remove }), null, 2)}\n`;
+  if (existsSync(file) && next === `${JSON.stringify(settings, null, 2)}\n`) return true;
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(withHooks(settings, command, { remove }), null, 2)}\n`);
+  writeFileSync(file, next);
   return true;
 }
 

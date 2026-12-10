@@ -321,7 +321,7 @@ async function cliHooks(): Promise<WithHooks> {
 }
 
 /** Adds (or takes out) the hooks in Claude Code's personal settings. False if it could not. */
-async function connectClaude(remove = false): Promise<boolean> {
+async function connectClaude(remove = false, { quiet = false } = {}): Promise<boolean> {
   const command = hookCommand({
     node: await findNode(),
     exe: process.execPath,
@@ -336,6 +336,7 @@ async function connectClaude(remove = false): Promise<boolean> {
     return false;
   }
   // The settings file is there but is not JSON: it was left untouched, so say why.
+  if (quiet) return false;
   const text = copy();
   await dialog.showMessageBox({
     type: 'warning',
@@ -512,6 +513,9 @@ if (hookAt !== -1) {
       tray?.setContextMenu(trayMenu(win, vitrina, settings, tray as Tray, own));
     refreshTray();
     if (own && !settings.welcomed && !claudeConnected()) welcome(settings, refreshTray);
+    // Already connected: bring the hooks up to date, in case this version listens to more
+    // moments (it writes only when something changed, and never a file it cannot read).
+    else if (own && claudeConnected()) void connectClaude(false, { quiet: true });
     tray.on('click', () => win.showInactive());
     // The first load may have failed before the tray existed.
     if (offline) {

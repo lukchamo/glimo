@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +46,19 @@ describe('connecting Claude Code', () => {
     expect(saved.hooks.Stop).toHaveLength(2);
     expect(saved.hooks.PreToolUse[0].hooks[0].command).toBe(command);
     expect(isConnected(readFileSync(file, 'utf8'), place.hookFile)).toBe(true);
+  });
+
+  it('adds the moments a newer version listens to, and leaves the file alone otherwise', () => {
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    delete saved.hooks.StopFailure;
+    writeFileSync(file, JSON.stringify(saved, null, 2));
+    expect(setConnected(file, command, withHooks)).toBe(true);
+    const text = readFileSync(file, 'utf8');
+    expect(JSON.parse(text).hooks.StopFailure).toHaveLength(1);
+    const before = statSync(file).mtimeMs;
+    expect(setConnected(file, command, withHooks)).toBe(true);
+    expect(statSync(file).mtimeMs).toBe(before);
+    expect(readFileSync(file, 'utf8')).toBe(text);
   });
 
   it('takes out only its own hooks', () => {

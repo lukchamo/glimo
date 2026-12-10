@@ -226,6 +226,27 @@ describe('Claude Code hooks', () => {
     expect(claudeHookStatus(null)).toBeNull();
   });
 
+  it('shows running out of usage as an empty battery, and compacting as work', () => {
+    const limit = claudeHookStatus(
+      { hook_event_name: 'StopFailure', error: 'rate_limit', error_details: '429' },
+      { locale: 'es' },
+    );
+    expect(limit).toMatchObject({ state: 'tired' });
+    expect(limit.say).toContain('Vuelvo cuando se reinicie tu límite');
+    expect(JSON.stringify(limit)).not.toContain('429');
+    expect(
+      claudeHookStatus({ hook_event_name: 'StopFailure', error: 'server_error' }),
+    ).toMatchObject({ state: 'blocked' });
+    const notify = (notification_type) =>
+      claudeHookStatus({ hook_event_name: 'Notification', notification_type, message: 'x' });
+    expect(notify('quota_auto_resume_disabled')).toMatchObject({ state: 'tired' });
+    expect(notify('quota_auto_resume_fired')).toMatchObject({ state: 'working' });
+    expect(notify('quota_auto_resume_stale')).toMatchObject({ state: 'waiting' });
+    expect(claudeHookStatus({ hook_event_name: 'PreCompact' })).toMatchObject({ state: 'working' });
+    const hooks = withClaudeHooks({}, 'glimo hook').hooks;
+    expect(hooks.StopFailure).toHaveLength(1);
+  });
+
   it('speaks Spanish and takes another agent id', () => {
     expect(
       claudeHookStatus({ hook_event_name: 'Stop' }, { agent: 'mi-claude', locale: 'es' }),
