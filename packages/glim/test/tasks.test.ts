@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DOZE_MS,
   nextSettle,
+  REST_MS,
   SETTLE_MS,
   settledState,
   showsTask,
@@ -74,8 +75,16 @@ describe('settledState', () => {
     expect(settledState({ state: 'done', updatedAt: at }, t + DOZE_MS)).toBe('sleeping');
   });
 
+  it('lets tired rest: free after a while with no news, then asleep', () => {
+    expect(settledState({ state: 'tired', updatedAt: at }, t + REST_MS - 1)).toBe('tired');
+    expect(settledState({ state: 'tired', updatedAt: at }, t + REST_MS)).toBe('idle');
+    expect(settledState({ state: 'tired', updatedAt: at }, t + DOZE_MS)).toBe('sleeping');
+    expect(nextSettle({ state: 'tired', updatedAt: at }, t)).toBe(REST_MS);
+    expect(nextSettle({ state: 'tired', updatedAt: at }, t + REST_MS)).toBe(DOZE_MS - REST_MS);
+  });
+
   it('never changes any other state, however old', () => {
-    for (const state of ['waiting', 'blocked', 'working', 'thinking', 'tired'] as const) {
+    for (const state of ['waiting', 'blocked', 'working', 'thinking'] as const) {
       expect(settledState({ state, updatedAt: at }, t + 10 * DOZE_MS)).toBe(state);
     }
     expect(settledState({ state: 'idle', updatedAt: 'not a date' }, t)).toBe('idle');

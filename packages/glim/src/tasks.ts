@@ -66,26 +66,36 @@ export function taskFromStatus(status: Pick<GlimoStatus, 'state' | 'tools'>): Gl
 
 /** How long "done" stays news. After that the agent is simply free again. */
 export const SETTLE_MS = 45_000;
+/**
+ * How long "tired" shows with no news. Tired is a moment (a conversation being compacted, a
+ * limit reached), not a place to stay: if nothing else is said, the agent is free again.
+ */
+export const REST_MS = 10 * 60_000;
 /** After this long with no news at all, a free agent dozes off and shows as sleeping. */
 export const DOZE_MS = 20 * 60_000;
 
+/** When each state, left with no news, stops showing and the agent is free (idle). */
+const FREE_AFTER: Partial<Record<GlimState, number>> = { idle: 0, done: SETTLE_MS, tired: REST_MS };
+
 /**
- * The state to show at `now`. A done that is older than SETTLE_MS shows as idle, so the
- * check mark does not stay up for hours while nobody writes. A free agent (done or idle)
- * that has said nothing for DOZE_MS shows as sleeping: it is not working and nothing is
- * coming, which is what sleeping means. Any news wakes it. Every other state is shown as it
- * came, however old: a long task is still a task. Pure, so the vitrina can call it on every
- * render.
+ * The state to show at `now`. A done older than SETTLE_MS, or a tired older than REST_MS,
+ * shows as idle, so a check mark or an empty battery does not stay up for hours while nobody
+ * writes. A free agent that has said nothing for DOZE_MS shows as sleeping: it is not working
+ * and nothing is coming, which is what sleeping means. Any news wakes it. Every other state
+ * (working, thinking, waiting, blocked) is shown as it came, however old: a long task is
+ * still a task, and a question still waits for you. Pure, so the vitrina can call it on
+ * every render.
  */
 export function settledState(
   status: Pick<GlimoStatus, 'state' | 'updatedAt'>,
   now: number,
 ): GlimState {
-  if (status.state !== 'done' && status.state !== 'idle') return status.state;
+  const free = FREE_AFTER[status.state];
+  if (free === undefined) return status.state;
   const at = Date.parse(status.updatedAt);
   if (!Number.isFinite(at)) return status.state;
   if (now - at >= DOZE_MS) return 'sleeping';
-  if (status.state === 'done' && now - at >= SETTLE_MS) return 'idle';
+  if (now - at >= free) return 'idle';
   return status.state;
 }
 
@@ -94,11 +104,11 @@ export function nextSettle(
   status: Pick<GlimoStatus, 'state' | 'updatedAt'>,
   now: number,
 ): number | null {
-  if (status.state !== 'done' && status.state !== 'idle') return null;
+  const free = FREE_AFTER[status.state];
+  if (free === undefined) return null;
   const at = Date.parse(status.updatedAt);
   if (!Number.isFinite(at)) return null;
-  const marks = status.state === 'done' ? [SETTLE_MS, DOZE_MS] : [DOZE_MS];
-  for (const mark of marks) {
+  for (const mark of [free, DOZE_MS]) {
     const wait = at + mark - now;
     if (wait > 0) return wait;
   }
