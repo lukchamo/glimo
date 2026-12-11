@@ -1,7 +1,8 @@
 // The only things the page gets from the desktop app: three messages to move the window
-// while you drag the character, one to take a little walk (the app answers how far), and
-// one to announce news ("done", "it needs you"). The app
-// answers only yes or no: whether you are away, so the character should call you; and
+// while you drag the character, one to say whether the mouse is over the character (the
+// see-through room around it lets clicks through), one to take a little walk (the app
+// answers how far), and one to announce news ("done", "it needs you"). The app answers
+// only yes or no: whether you are away, so the character should call you; and
 // later, once, "back" when you return to your AI.
 // Nothing else goes back to the page and nothing else is exposed.
 // CommonJS (.cts) because sandboxed preload scripts cannot be ES modules.
@@ -14,6 +15,7 @@ contextBridge.exposeInMainWorld('glimoDesktop', {
   dragStart: () => ipcRenderer.send('glimo:drag', 'start'),
   dragMove: () => ipcRenderer.send('glimo:drag', 'move'),
   dragEnd: () => ipcRenderer.send('glimo:drag', 'end'),
+  solid: (on: boolean) => ipcRenderer.send('glimo:solid', on === true),
   stroll: (): Promise<number> =>
     ipcRenderer.invoke('glimo:stroll').then((dx: unknown) => (typeof dx === 'number' ? dx : 0)),
   announce: (): Promise<boolean> =>

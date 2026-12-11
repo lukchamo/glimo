@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeAt, turnToward } from '../src/components/Turntable';
+import { CHARACTERS } from '../src/lib/characters';
 
 describe('turntable', () => {
   it('puts the chosen one in front, biggest and fully lit', () => {
@@ -19,9 +20,10 @@ describe('turntable', () => {
   });
 
   it('turns the shortest way to a character', () => {
+    const last = CHARACTERS.length - 1;
     expect(turnToward(0, 1)).toBe(1);
-    expect(turnToward(0, 3)).toBe(-1);
-    expect(turnToward(7, 0)).toBe(8);
-    expect(turnToward(-1, 3)).toBe(-1);
+    expect(turnToward(0, last)).toBe(-1);
+    expect(turnToward(CHARACTERS.length * 2 - 1, 0)).toBe(CHARACTERS.length * 2);
+    expect(turnToward(-1, last)).toBe(-1);
   });
 });

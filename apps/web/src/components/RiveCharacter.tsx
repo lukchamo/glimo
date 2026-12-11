@@ -1,0 +1,192 @@
+// The Rive trial: a character drawn and animated by the Rive engine instead of SVG and CSS.
+// Its state machine reads three numbers, `state`, `task` and `reaction` (apps/web/rive/README.md). The engine runs
+// from this site only: the wasm is bundled, never fetched from a CDN.
+
+import type { GlimTask, Reaction } from '@glimo/glim';
+import type { GlimState } from '@glimo/spec';
+import { Fit, Layout, Rive, RuntimeLoader } from '@rive-app/canvas-lite';
+import wasmUrl from '@rive-app/canvas-lite/rive.wasm?url';
+import { useEffect, useRef, useState } from 'react';
+import { motionOff } from '../lib/motion';
+
+RuntimeLoader.setWasmUrl(wasmUrl);
+RuntimeLoader.setWasmFallbackUrl(null);
+
+const SRC = '/rive/buddy.riv';
+
+/** The order of the moods, tasks and reactions in the Rive file (apps/web/rive/build-buddy.mjs). */
+const MOODS: readonly GlimState[] = [
+  'idle',
+  'working',
+  'waiting',
+  'thinking',
+  'blocked',
+  'done',
+  'tired',
+  'sleeping',
+];
+const TASKS: readonly (GlimTask | null)[] = [null, 'think', 'write', 'search', 'code', 'call'];
+const REACTIONS: readonly (Reaction | null)[] = [null, 'nod', 'cheer', 'talk', 'tool', 'relief'];
+/** A reaction plays once: the number goes back to 0 after this long, ready for the next one. */
+const REACTION_RESET_MS = 250;
+
+export const moodOf = (state: GlimState): number => Math.max(0, MOODS.indexOf(state));
+export const taskIndex = (task: GlimTask | null | undefined): number =>
+  Math.max(0, TASKS.indexOf(task ?? null));
+export const reactionIndex = (reaction: Reaction | null | undefined): number =>
+  Math.max(0, REACTIONS.indexOf(reaction ?? null));
+
+const writeTo = (player: Rive | null, name: string, value: number) => {
+  const field = player?.viewModelInstance?.number(name);
+  if (field) field.value = value;
+};
+
+/**
+ * In the desktop app, a character that starts in the first seconds after the app opens can
+ * draw solid black for a while (the cause is not known yet: it is not the graphics card, and
+ * the window is already shown). So the canvas stays hidden until it really holds the
+ * character, and meanwhile the still drawing sits in its place. A few times after it loads,
+ * and when the window changes size, the canvas is reset, drawn again and checked.
+ * One-off timers, no loop.
+ */
+const SETTLE_MS = [150, 600, 1500, 3000, 5000, 8000] as const;
+/** Where the still drawing sits in the canvas, as the Rive scene frames it (build-buddy.mjs). */
+const STILL_SRC = '/rive/buddy.svg';
+const repaint = (player: Rive, element: HTMLCanvasElement) => {
+  // biome-ignore lint/correctness/noSelfAssign: assigning the width resets the canvas buffer.
+  element.width = element.width;
+  player.resizeDrawingSurfaceToCanvas();
+  player.drawFrame();
+};
+
+/** Does the canvas hold the character: mostly see-through, some colour, not a black block? */
+const holdsCharacter = (element: HTMLCanvasElement): boolean => {
+  const context = element.getContext('2d');
+  if (!context || element.width === 0) return false;
+  const { data } = context.getImageData(0, 0, element.width, element.height);
+  const total = data.length / 4;
+  let clear = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] === 0) clear++;
+  return clear > total * 0.3 && clear < total * 0.98;
+};
+
+/**
+ * Still (reduced motion, or a side seat of the turntable), the player is paused, so a new
+ * state would never be drawn. It plays just long enough to reach the new pose and signal
+ * (the state machine blends for 250 ms, build-buddy.mjs), then stops again.
+ */
+const STILL_PLAY_MS = 300;
+const showStill = (player: Rive | null, stopping: { current?: ReturnType<typeof setTimeout> }) => {
+  if (!player) return;
+  clearTimeout(stopping.current);
+  player.play();
+  stopping.current = setTimeout(() => player.pause(), STILL_PLAY_MS);
+};
+
+export function RiveCharacter({
+  state,
+  task,
+  reaction,
+  size,
+  alive = true,
+  label,
+}: {
+  state: GlimState;
+  task?: GlimTask | null;
+  /** A new id plays the reaction again. */
+  reaction?: { kind: Reaction; id: number };
+  size: number;
+  alive?: boolean;
+  label?: string;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const rive = useRef<Rive | null>(null);
+  const mood = moodOf(state);
+  const work = taskIndex(task);
+  const [ready, setReady] = useState(false);
+  const now = useRef({ mood, work, alive });
+  now.current = { mood, work, alive };
+  const stopping = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    // Read back now and then (holdsCharacter): cheaper kept on the processor.
+    element.getContext('2d', { willReadFrequently: true });
+    let loaded = false;
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const player = new Rive({
+      src: SRC,
+      canvas: element,
+      autoplay: true,
+      autoBind: true,
+      stateMachines: 'Glimo',
+      layout: new Layout({ fit: Fit.Contain }),
+      onLoad: () => {
+        loaded = true;
+        timers = SETTLE_MS.map((ms) => setTimeout(settle, ms));
+        player.resizeDrawingSurfaceToCanvas();
+        writeTo(player, 'state', now.current.mood);
+        writeTo(player, 'task', now.current.work);
+        // Still (a side seat of the turntable, or reduced motion): only its starting pose.
+        if (!now.current.alive || motionOff()) showStill(player, stopping);
+      },
+    });
+    rive.current = player;
+    const settle = () => {
+      if (!loaded) return;
+      if (!holdsCharacter(element)) repaint(player, element);
+      // Checked on the next frame, once the player has drawn again.
+      requestAnimationFrame(() => setReady(holdsCharacter(element)));
+    };
+    window.addEventListener('resize', settle);
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+      clearTimeout(stopping.current);
+      window.removeEventListener('resize', settle);
+      rive.current = null;
+      player.cleanup();
+    };
+  }, []);
+  useEffect(() => {
+    writeTo(rive.current, 'state', mood);
+    if (!now.current.alive || motionOff()) showStill(rive.current, stopping);
+  }, [mood]);
+  useEffect(() => {
+    writeTo(rive.current, 'task', work);
+    if (!now.current.alive || motionOff()) showStill(rive.current, stopping);
+  }, [work]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new reaction id plays it again.
+  useEffect(() => {
+    // A reaction is only motion: still, there is nothing to show.
+    if (!reaction || !now.current.alive || motionOff()) return;
+    writeTo(rive.current, 'reaction', reactionIndex(reaction.kind));
+    const timer = setTimeout(() => writeTo(rive.current, 'reaction', 0), REACTION_RESET_MS);
+    return () => clearTimeout(timer);
+  }, [reaction?.id]);
+
+  useEffect(() => {
+    const player = rive.current;
+    if (!player) return;
+    clearTimeout(stopping.current);
+    if (alive && !motionOff()) player.play();
+    else player.pause();
+  }, [alive]);
+
+  return (
+    <span
+      className="rive-character"
+      data-ready={ready ? '' : undefined}
+      style={{ width: size, height: size }}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+    >
+      <img className="rive-character__still" src={STILL_SRC} alt="" draggable={false} />
+      <canvas
+        ref={canvas}
+        width={size * 2}
+        height={size * 2}
+        style={{ width: size, height: size }}
+      />
+    </span>
+  );
+}

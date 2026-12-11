@@ -3,11 +3,12 @@
 // all together. The choices go to the app through window.glimoApp (apps/desktop/src/app.cts);
 // opened in a browser, without the app, only the list and the room show.
 
-import { type Avatar, Glim } from '@glimo/glim';
+import { Glim } from '@glimo/glim';
 import { STATE_LABEL, sortByUrgency } from '@glimo/spec';
 import { useEffect, useRef, useState } from 'react';
 import { Room } from '../components/Room';
 import { Turntable } from '../components/Turntable';
+import type { Character as Avatar } from '../lib/characters';
 import { useCopy, useLocale } from '../lib/i18n';
 import { useLiveVitrina } from '../lib/useLiveVitrina';
 import { useNow } from '../lib/useNow';

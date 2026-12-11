@@ -5,21 +5,47 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-export const AVATARS = ['person', 'glim', 'star', 'lighthouse'] as const;
+export const AVATARS = ['person', 'glim', 'star', 'lighthouse', 'buddy'] as const;
 export type Avatar = (typeof AVATARS)[number];
 
 /** How big the person wants the character: a share of its usual size. */
 export const SCALES = [0.75, 1, 1.25, 1.5] as const;
 export type Scale = (typeof SCALES)[number];
 
-/** The window around the character at its usual size, see-through around it. */
+/** The character's box at its usual size (the window adds SWING_ROOM around it). */
 export const BASE_SIZE = { width: 220, height: 280 } as const;
 
-/** The window size for a scale. The page is zoomed by the same amount, so all of it grows. */
+/** The character's box for a scale. The page is zoomed by the same amount, so all of it grows. */
 export function windowSize(scale: Scale): { width: number; height: number } {
   return {
     width: Math.round(BASE_SIZE.width * scale),
     height: Math.round(BASE_SIZE.height * scale),
+  };
+}
+
+/**
+ * See-through room around the character, in page pixels, so it can swing and hang from
+ * wherever you hold it without being cut off. The page pads its stage by the same amount
+ * (.float__stage in apps/web/src/styles/site.css), and clicks go through it. It is part of
+ * the window from the start: a see-through window that changes size on Windows leaves old
+ * frames on the screen.
+ */
+export const SWING_ROOM = { side: 170, above: 60, below: 220 } as const;
+
+/** How far the character's box sits from the window's top left corner, at a scale. */
+export function roomOf(scale: Scale): { left: number; top: number } {
+  return { left: Math.round(SWING_ROOM.side * scale), top: Math.round(SWING_ROOM.above * scale) };
+}
+
+/** The whole window for a character box whose top left corner is at `at`. */
+export function frameFor(scale: Scale, at: { x: number; y: number }): Box {
+  const { left, top } = roomOf(scale);
+  const size = windowSize(scale);
+  return {
+    x: at.x - left,
+    y: at.y - top,
+    width: size.width + 2 * left,
+    height: size.height + top + Math.round(SWING_ROOM.below * scale),
   };
 }
 

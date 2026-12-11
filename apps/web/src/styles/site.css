@@ -1493,6 +1493,11 @@ input[type="range"] {
   background: transparent;
   overflow: hidden;
 }
+/* Room around the character to swing and hang from wherever you hold it (SWING_ROOM in
+   apps/desktop/src/config.ts); clicks go through it. */
+:root[data-float] .float__stage {
+  padding: 60px 170px calc(220px + 4px);
+}
 .float__news {
   display: grid;
   align-items: end;
@@ -1533,6 +1538,7 @@ input[type="range"] {
 }
 /* Pick it up and drop it (desktop app). A real button, so a poke works from the keyboard too. */
 .float__body {
+  position: relative;
   display: block;
   padding: 0;
   border: 0;
@@ -1547,6 +1553,47 @@ input[type="range"] {
 .float__body[data-hold="drag"] {
   cursor: grabbing;
 }
+/* Held, and while it stands up again, it turns round the point you hold (lib/swing.ts). */
+.float__body:is([data-hold="drag"], [data-hold="fall"], [data-hold="dizzy"]) {
+  transform-origin: var(--float-grip, 50% 8%);
+}
+/* Dizzy after a good shake: three little stars circle its head, flattened into a halo. */
+.float__dizzy {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  z-index: 1;
+  width: 0;
+  height: 0;
+  scale: 1 0.38;
+  pointer-events: none;
+  /* A thin dark edge, so the yellow stars show on a light desktop too. */
+  filter: drop-shadow(0 0 1px rgb(21 23 58 / 0.6));
+}
+.float__dizzy > span {
+  position: absolute;
+  inset: 0;
+}
+.float__dizzy i {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  background: #ffc93c;
+  /* Undo most of the halo's squash, so each star still reads as a star. */
+  scale: 1 2.2;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  translate: 40px 0;
+}
+.float__dizzy i:nth-child(2) {
+  rotate: 120deg;
+  translate: -20px 35px;
+}
+.float__dizzy i:nth-child(3) {
+  rotate: 240deg;
+  translate: -20px -35px;
+}
 .float__body:focus-visible {
   outline: 2px solid var(--ultramar);
   outline-offset: -4px;
@@ -1558,9 +1605,16 @@ input[type="range"] {
     animation: float-bubble 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
     transform-origin: 50% 100%;
   }
-  /* Held up, it dangles from where you grabbed it. */
-  .float__body[data-hold="drag"] {
-    animation: float-dangle 900ms ease-in-out infinite alternate;
+  /* Let go after that: it lands, sways to find its balance and the stars fade out. */
+  .float__body[data-hold="dizzy"] > :not(.float__dizzy) {
+    animation: float-dizzy 2400ms cubic-bezier(0.33, 1, 0.68, 1) both;
+    transform-origin: 50% 100%;
+  }
+  .float__dizzy > span {
+    animation: float-orbit 900ms linear infinite;
+  }
+  .float__dizzy {
+    animation: float-stars 2400ms ease-out both;
   }
   /* Dropped, it lands with a little squash. */
   .float__body[data-hold="land"] {
@@ -1600,7 +1654,9 @@ input[type="range"] {
 :root[data-glim-motion="off"] .float__bubble,
 :root[data-glim-motion="off"] .float__body,
 :root[data-glim-motion="off"] .float__body[data-call] > *,
-:root[data-glim-motion="off"] .float__body[data-walk] > * {
+:root[data-glim-motion="off"] .float__body[data-walk] > *,
+:root[data-glim-motion="off"] .float__body[data-hold="dizzy"] > *,
+:root[data-glim-motion="off"] .float__dizzy > span {
   animation: none !important;
 }
 @keyframes float-bubble {
@@ -1608,14 +1664,6 @@ input[type="range"] {
     opacity: 0;
     scale: 0.92;
     translate: 0 6px;
-  }
-}
-@keyframes float-dangle {
-  from {
-    rotate: -6deg;
-  }
-  to {
-    rotate: 6deg;
   }
 }
 @keyframes float-call {
@@ -1651,6 +1699,49 @@ input[type="range"] {
   50% {
     translate: 0 -3px;
     rotate: var(--float-lean);
+  }
+}
+@keyframes float-dizzy {
+  0% {
+    rotate: 0deg;
+    scale: 1.08 0.9;
+  }
+  8% {
+    rotate: -10deg;
+    scale: 1 1;
+  }
+  24% {
+    rotate: 9deg;
+  }
+  42% {
+    rotate: -7deg;
+  }
+  60% {
+    rotate: 5deg;
+  }
+  78% {
+    rotate: -2deg;
+  }
+  100% {
+    rotate: 0deg;
+    scale: 1 1;
+  }
+}
+@keyframes float-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes float-stars {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 @keyframes float-land {
@@ -2173,4 +2264,34 @@ input[type="range"] {
 }
 [data-glim-motion="off"] .room__glim {
   transition: none;
+}
+
+/*
+ * A Rive character (RiveCharacter.tsx). Its still drawing holds the place until the canvas
+ * really shows the character, so the person never sees an empty or black square.
+ */
+.rive-character {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+}
+.rive-character > canvas {
+  display: block;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.rive-character__still {
+  position: absolute;
+  top: 14.06%;
+  left: 23.25%;
+  width: 52.7%;
+  height: 84.3%;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+.rive-character[data-ready] > canvas {
+  opacity: 1;
+}
+.rive-character[data-ready] > .rive-character__still {
+  opacity: 0;
 }

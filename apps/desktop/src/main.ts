@@ -38,9 +38,11 @@ import {
   AVATARS,
   type Avatar,
   floatUrl,
+  frameFor,
   keepInside,
   parseSettings,
   projectVitrina,
+  roomOf,
   SCALES,
   type Scale,
   type Settings,
@@ -72,7 +74,13 @@ const COPY = {
     character: 'Character',
     size: 'Size',
     sizes: ['Small', 'Normal', 'Big', 'Very big'],
-    avatars: { person: 'Person', glim: 'Glim', star: 'Star', lighthouse: 'Lighthouse' },
+    avatars: {
+      person: 'Person',
+      glim: 'Glim',
+      star: 'Star',
+      lighthouse: 'Lighthouse',
+      buddy: 'Buddy',
+    },
     onTop: 'Always on top',
     glimo: 'Open Glimo',
     open: 'Open the vitrina',
@@ -92,7 +100,13 @@ const COPY = {
     character: 'Personaje',
     size: 'Tamaño',
     sizes: ['Pequeño', 'Normal', 'Grande', 'Muy grande'],
-    avatars: { person: 'Persona', glim: 'Glim', star: 'Estrella', lighthouse: 'Faro' },
+    avatars: {
+      person: 'Persona',
+      glim: 'Glim',
+      star: 'Estrella',
+      lighthouse: 'Faro',
+      buddy: 'Compa',
+    },
     onTop: 'Siempre encima',
     glimo: 'Abrir Glimo',
     open: 'Abrir la vitrina',
@@ -146,27 +160,35 @@ function placeFor(settings: Settings): { x: number; y: number } {
   };
 }
 
-/** The person picked another size: apply it and remember it, with where it ended up. */
-function resize(win: BrowserWindow, settings: Settings, scale: Scale): void {
-  settings.scale = scale;
-  applyScale(win, settings);
-  if (settings.position) {
-    const [x = 0, y = 0] = win.getPosition();
-    settings.position = { x, y };
-  }
-  saveSettings(settings);
+/** Where the character's own box is on the screen: the window less the room around it. */
+function boxAt(win: BrowserWindow, settings: Settings): { x: number; y: number } {
+  const [x = 0, y = 0] = win.getPosition();
+  const room = roomOf(settings.scale);
+  return { x: x + room.left, y: y + room.top };
 }
 
-/** Grows or shrinks the character: the window, and the page inside it by the same amount. */
-function applyScale(win: BrowserWindow, settings: Settings): void {
-  const [x = 0, y = 0] = win.getPosition();
-  const size = sizeOf(settings);
+/** Moves the window so the character's box is at `at`. */
+function putBox(win: BrowserWindow, settings: Settings, at: { x: number; y: number }): void {
+  const frame = frameFor(settings.scale, at);
+  win.setPosition(frame.x, frame.y);
+}
+
+/** The person picked another size: apply it and remember it, with where it ended up. */
+function resize(win: BrowserWindow, settings: Settings, scale: Scale): void {
+  const before = { ...boxAt(win, settings), ...sizeOf(settings) };
+  settings.scale = scale;
   // Grow from the feet: the bottom right stays where it was, then all of it on the screen.
-  const [width = size.width, height = size.height] = win.getSize();
-  const area = screen.getDisplayMatching(win.getBounds()).workArea;
-  const at = keepInside({ x: x + width - size.width, y: y + height - size.height }, size, area);
-  win.setBounds({ ...at, ...size });
+  const size = sizeOf(settings);
+  const area = screen.getDisplayMatching(before).workArea;
+  const at = keepInside(
+    { x: before.x + before.width - size.width, y: before.y + before.height - size.height },
+    size,
+    area,
+  );
+  win.setBounds(frameFor(settings.scale, at));
   win.webContents.setZoomFactor(settings.scale);
+  if (settings.position) settings.position = at;
+  saveSettings(settings);
 }
 
 /**
@@ -179,8 +201,7 @@ function createWindow(
   onReach: (reached: boolean) => void,
 ): BrowserWindow {
   const win = new BrowserWindow({
-    ...sizeOf(settings),
-    ...placeFor(settings),
+    ...frameFor(settings.scale, placeFor(settings)),
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -240,6 +261,7 @@ function createWindow(
   win.on('closed', () => {
     clearTimeout(retry);
     ipcMain.off('glimo:drag', onDrag);
+    ipcMain.off('glimo:solid', onSolid);
     ipcMain.removeHandler('glimo:announce');
     stopWatching();
     ipcMain.removeHandler('glimo:stroll');
@@ -248,15 +270,15 @@ function createWindow(
 
   // Dragging the character moves the window. The page only says start, move or end; where
   // the window goes comes from the real cursor, so the page cannot send it anywhere else.
-  let grab: { cursor: Electron.Point; window: number[] } | null = null;
+  let grab: { cursor: Electron.Point; box: { x: number; y: number } } | null = null;
   const onDrag = (event: Electron.IpcMainEvent, step: unknown) => {
     if (event.sender !== win.webContents) return;
     if (step === 'start') {
       stopStroll();
-      grab = { cursor: screen.getCursorScreenPoint(), window: win.getPosition() };
+      grab = { cursor: screen.getCursorScreenPoint(), box: boxAt(win, settings) };
     } else if (step === 'move' && grab) {
       const now = screen.getCursorScreenPoint();
-      const [x = 0, y = 0] = grab.window;
+      const { x, y } = grab.box;
       // Never past the edge of the screen the cursor is on: it cannot get lost.
       const area = screen.getDisplayNearestPoint(now).workArea;
       const to = keepInside(
@@ -264,16 +286,24 @@ function createWindow(
         sizeOf(settings),
         area,
       );
-      win.setPosition(to.x, to.y);
+      putBox(win, settings, to);
     } else if (step === 'end' && grab) {
       grab = null;
       keepOnTop();
-      const [x = 0, y = 0] = win.getPosition();
-      settings.position = { x, y };
+      settings.position = boxAt(win, settings);
       saveSettings(settings);
     }
   };
   ipcMain.on('glimo:drag', onDrag);
+
+  // The room around the character lets clicks through to whatever is behind it; the page
+  // says when the mouse is over the character or its bubble, and only then takes them.
+  win.setIgnoreMouseEvents(true, { forward: true });
+  const onSolid = (event: Electron.IpcMainEvent, solid: unknown) => {
+    if (event.sender !== win.webContents || win.isDestroyed()) return;
+    win.setIgnoreMouseEvents(solid !== true, { forward: true });
+  };
+  ipcMain.on('glimo:solid', onSolid);
 
   // News from the page. If you are away from your AI, the character comes to the front
   // (without taking the keyboard from you) so it can call you; the page learns only yes or no.
@@ -305,8 +335,8 @@ function createWindow(
   };
   ipcMain.handle('glimo:stroll', (event) => {
     if (event.sender !== win.webContents || grab || walking || !win.isVisible()) return 0;
-    const [x = 0, y = 0] = win.getPosition();
-    const area = screen.getDisplayMatching(win.getBounds()).workArea;
+    const { x, y } = boxAt(win, settings);
+    const area = screen.getDisplayMatching({ x, y, ...sizeOf(settings) }).workArea;
     const dx = planStroll({
       x,
       home: placeFor(settings).x,
@@ -319,7 +349,7 @@ function createWindow(
     // A short, bounded animation (STROLL_MS), not a loop: it stops itself.
     walking = setInterval(() => {
       const elapsed = Date.now() - start;
-      win.setPosition(strollAt(x, dx, elapsed), y);
+      putBox(win, settings, { x: strollAt(x, dx, elapsed), y });
       if (elapsed >= STROLL_MS) stopStroll();
     }, 16);
     return dx;
@@ -603,8 +633,7 @@ function trayMenu(
       label: text.reset,
       click: () => {
         settings.position = null;
-        const { x, y } = placeFor(settings);
-        win.setPosition(x, y);
+        putBox(win, settings, placeFor(settings));
         saveSettings(settings);
       },
     },

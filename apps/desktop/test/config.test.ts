@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   floatUrl,
+  frameFor,
   keepInside,
   parseSettings,
   projectVitrina,
   readVitrina,
+  roomOf,
   windowSize,
 } from '../src/config.js';
 
@@ -80,6 +82,16 @@ describe('size and screen edges', () => {
     expect(parseSettings(JSON.stringify({ scale: 9 })).scale).toBe(1);
     expect(windowSize(1)).toEqual({ width: 220, height: 280 });
     expect(windowSize(0.75)).toEqual({ width: 165, height: 210 });
+  });
+
+  it('gives the character room to swing all round, the same at every size', () => {
+    expect(frameFor(1, { x: 500, y: 300 })).toEqual({ x: 330, y: 240, width: 560, height: 560 });
+    const at = { x: 500, y: 300 };
+    for (const scale of [0.75, 1, 1.25, 1.5] as const) {
+      const frame = frameFor(scale, at);
+      const room = roomOf(scale);
+      expect({ x: frame.x + room.left, y: frame.y + room.top }).toEqual(at);
+    }
   });
 
   it('never lets the window leave the screen, on any side', () => {

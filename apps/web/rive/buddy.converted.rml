@@ -1,0 +1,434 @@
+<Rive version="1" kind="fragment">
+    <Artboard width="500" height="500" name="Sentado" id="0:1">
+        <Node x="-104.661" y="-94.3403" scaleX="0.153172" scaleY="0.153172" name="Content">
+            <Node name="neck">
+                <Shape x="1935.01" y="2148.19" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-50.4401" y="-17.05" inRotation="2.10621" inDistance="5.17429"/>
+                        <CubicDetachedVertex x="-47.9301" y="-16.26" outRotation="0.319351" outDistance="23.6667"/>
+                        <CubicAsymmetricVertex x="19.4399" y="6.12012" rotation="0.28877" inDistance="23.6698" outDistance="11.4126"/>
+                        <CubicDetachedVertex x="52.4" y="15.2" inRotation="-2.88003" inDistance="11.408" outRotation="0.258624" outDistance="1.95503"/>
+                        <CubicDetachedVertex x="58" y="17.05" inRotation="-2.81176" inDistance="1.94479" outRotation="-3.06774" outDistance="3.93076"/>
+                        <CubicAsymmetricVertex x="46.24" y="16.27" rotation="-2.99088" inDistance="3.93452" outDistance="17.3163"/>
+                        <CubicAsymmetricVertex x="-5.01001" y="7.70996" rotation="-2.95037" inDistance="17.3173" outDistance="16.8369"/>
+                        <CubicDetachedVertex x="-54.52" y="-2.30005" inRotation="0.1924" inDistance="16.8408" outRotation="-2.94579" outDistance="1.23353"/>
+                        <CubicDetachedVertex x="-58" y="-3.5" inRotation="0.416579" inDistance="1.23568" outRotation="-1.08208" outDistance="5.1757"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FF090000" name="Color"/>
+                    </Fill>
+                </Shape>
+                <Shape x="2730.62" y="2180.52" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="138.771" y="-9.98608" inRotation="-2.3642" inDistance="10.5926" outRotation="3.14159" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="137.121" y="-9.02612" inRotation="0" inDistance="0.0100098" outRotation="2.58256" outDistance="12.2556"/>
+                        <CubicAsymmetricVertex x="101.501" y="3.9939" rotation="2.87572" inDistance="12.1367" outDistance="53.0543"/>
+                        <CubicAsymmetricVertex x="-59.3389" y="30.9639" rotation="3.04285" inDistance="51.6912" outDistance="21.4043"/>
+                        <CubicAsymmetricVertex x="-123.619" y="33.4338" rotation="3.11532" inDistance="21.3972" outDistance="4.19139"/>
+                        <CubicDetachedVertex x="-137.279" y="33.1338" inRotation="0.114192" inDistance="4.12673" outRotation="-3.0516" outDistance="0.331419"/>
+                        <CubicDetachedVertex x="-138.449" y="31.9639" inRotation="2.75144" inDistance="1.15675" outRotation="-0.367174" outDistance="0.13942"/>
+                        <CubicDetachedVertex x="-126.119" y="31.304" inRotation="3.00049" inDistance="1.77768" outRotation="-0.144832" outDistance="41.4338"/>
+                        <CubicAsymmetricVertex x="-6.6189" y="10.2939" rotation="-0.248552" inDistance="41.8425" outDistance="38.0491"/>
+                        <CubicDetachedVertex x="106.871" y="-29.5361" inRotation="2.69223" inDistance="37.8917" outRotation="-0.446252" outDistance="3.08183"/>
+                        <CubicDetachedVertex x="117.431" y="-33.4961" inRotation="-3.06482" inDistance="3.2596" outRotation="0.867612" outDistance="10.5928"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FF00000A" name="Color"/>
+                    </Fill>
+                </Shape>
+            </Node>
+            <Node name="shade">
+                <Shape x="2361.95" y="1963.16" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="399.226" y="-1182.52" inRotation="1.09083" inDistance="3.72489" outRotation="0.127328" outDistance="58.1408"/>
+                        <CubicAsymmetricVertex x="523.356" y="-1076.15" rotation="1.34663" inDistance="59.544" outDistance="20.4691"/>
+                        <CubicAsymmetricVertex x="519.366" y="-1008.59" rotation="1.89823" inDistance="20.6029" outDistance="32.8968"/>
+                        <CubicAsymmetricVertex x="469.326" y="-939.567" rotation="2.38155" inDistance="32.0069" outDistance="25.0962"/>
+                        <CubicAsymmetricVertex x="422.676" y="-878.317" rotation="1.92854" inDistance="25.467" outDistance="5.88244"/>
+                        <CubicDetachedVertex x="417.466" y="-861.557" inRotation="-1.30722" inDistance="5.87273" outRotation="0.51103" outDistance="53.3454"/>
+                        <CubicAsymmetricVertex x="545.726" y="-759.827" rotation="0.759625" inDistance="53.2062" outDistance="36.4917"/>
+                        <CubicAsymmetricVertex x="619.986" y="-676.157" rotation="0.902107" inDistance="36.5156" outDistance="92.1193"/>
+                        <CubicAsymmetricVertex x="747.796" y="-459.607" rotation="1.18407" inDistance="93.0724" outDistance="108.6"/>
+                        <CubicAsymmetricVertex x="779.186" y="-121.657" rotation="1.86673" inDistance="110.271" outDistance="104.377"/>
+                        <CubicAsymmetricVertex x="594.466" y="121.583" rotation="2.52098" inDistance="103.223" outDistance="22.974"/>
+                        <CubicAsymmetricVertex x="535.586" y="157.913" rotation="2.60907" inDistance="22.9697" outDistance="17.8056"/>
+                        <CubicDetachedVertex x="488.106" y="182.293" inRotation="-0.408365" inDistance="17.8038" outRotation="2.73799" outDistance="0.967905"/>
+                        <CubicDetachedVertex x="486.096" y="183.863" inRotation="-0.7926" inDistance="0.982828" outRotation="0.867612" outDistance="10.5928"/>
+                        <CubicDetachedVertex x="507.436" y="207.373" inRotation="-2.3642" inDistance="10.5926" outRotation="0.760828" outDistance="11.8051"/>
+                        <CubicAsymmetricVertex x="533.176" y="241.293" rotation="0.954127" inDistance="11.9503" outDistance="51.9608"/>
+                        <CubicAsymmetricVertex x="618.646" y="371.153" rotation="1.05726" inDistance="52.0174" outDistance="87.5302"/>
+                        <CubicAsymmetricVertex x="740.236" y="639.343" rotation="1.25453" inDistance="88.8992" outDistance="61.7"/>
+                        <CubicAsymmetricVertex x="788.796" y="817.843" rotation="1.37451" inDistance="61.706" outDistance="42.4043"/>
+                        <CubicDetachedVertex x="806.306" y="938.853" inRotation="-1.7047" inDistance="43.5197" outRotation="1.43469" outDistance="1.47359"/>
+                        <CubicDetachedVertex x="807.086" y="943.223" inRotation="-1.78146" inDistance="1.48273" outRotation="1.40708" outDistance="35.6468"/>
+                        <CubicDetachedVertex x="802.246" y="1057.61" inRotation="-1.34774" inDistance="34.8535" outRotation="1.81353" outDistance="71.2692"/>
+                        <CubicAsymmetricVertex x="666.046" y="1182.52" rotation="-3.13994" inDistance="76.7001" outDistance="54.45"/>
+                        <CubicAsymmetricVertex x="526.346" y="1111.57" rotation="-2.27306" inDistance="53.3495" outDistance="2.04362"/>
+                        <CubicDetachedVertex x="522.726" y="1106.76" inRotation="0.977347" inDistance="2.03878" outRotation="-2.06659" outDistance="1.11413"/>
+                        <CubicDetachedVertex x="521.096" y="1103.82" inRotation="1.0516" inDistance="1.12873" outRotation="0.00430534" outDistance="4.64995"/>
+                        <CubicAsymmetricVertex x="535.046" y="1103.83" rotation="-0.00598445" inDistance="4.65" outDistance="51.811"/>
+                        <CubicAsymmetricVertex x="661.206" y="1042.4" rotation="-0.861398" inDistance="51.4277" outDistance="71.7099"/>
+                        <CubicAsymmetricVertex x="711.446" y="829.843" rotation="-1.6781" inDistance="69.2488" outDistance="61.2522"/>
+                        <CubicAsymmetricVertex x="671.066" y="642.343" rotation="-1.84947" inDistance="61.1764" outDistance="32.7536"/>
+                        <CubicDetachedVertex x="640.516" y="548.983" inRotation="1.2111" inDistance="32.7565" outRotation="-1.5708" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="638.766" y="544.403" inRotation="1.5708" inDistance="0.0100098" outRotation="-1.94361" outDistance="32.8357"/>
+                        <CubicAsymmetricVertex x="598.526" y="453.933" rotation="-2.03553" inDistance="32.8343" outDistance="61.7604"/>
+                        <CubicAsymmetricVertex x="488.516" y="304.893" rotation="-2.45556" inDistance="62.3345" outDistance="42.0541"/>
+                        <CubicAsymmetricVertex x="373.546" y="268.433" rotation="3.03895" inDistance="42.4912" outDistance="12.3953"/>
+                        <CubicAsymmetricVertex x="336.546" y="272.063" rotation="3.09147" inDistance="12.3954" outDistance="58.6838"/>
+                        <CubicDetachedVertex x="160.546" y="273.793" inRotation="0.0224961" inDistance="58.6848" outRotation="3.14159" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="155.546" y="273.663" inRotation="0" inDistance="0.0100098" outRotation="-3.1123" outDistance="44.0489"/>
+                        <CubicDetachedVertex x="23.5457" y="267.643" inRotation="0.059286" inDistance="44.0474" outRotation="3.14159" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="18.6558" y="267.323" inRotation="0" inDistance="0.0100098" outRotation="-3.06716" outDistance="17.0773"/>
+                        <CubicDetachedVertex x="-32.4543" y="263.613" inRotation="0.0738097" inDistance="17.0866" outRotation="3.14159" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="-37.9543" y="263.153" inRotation="0" inDistance="0.0100098" outRotation="-3.05499" outDistance="48.9033"/>
+                        <CubicAsymmetricVertex x="-183.954" y="248.703" rotation="-3.04598" inDistance="48.9034" outDistance="1.67758"/>
+                        <CubicAsymmetricVertex x="-188.954" y="248.093" rotation="-3.01004" inDistance="1.68435" outDistance="26.3778"/>
+                        <CubicAsymmetricVertex x="-267.454" y="238.053" rotation="-3.02284" inDistance="26.3751" outDistance="39.8406"/>
+                        <CubicAsymmetricVertex x="-385.954" y="221.964" rotation="-3.03476" inDistance="39.8274" outDistance="36.9507"/>
+                        <CubicAsymmetricVertex x="-495.574" y="205.823" rotation="-2.99593" inDistance="36.9493" outDistance="4.47747"/>
+                        <CubicDetachedVertex x="-498.354" y="197.583" inRotation="1.67978" inDistance="3.30967" outRotation="-0.584656" outDistance="3.29775"/>
+                        <CubicDetachedVertex x="-491.444" y="191.353" inRotation="2.2324" inDistance="3.32047" outRotation="-0.907407" outDistance="4.12484"/>
+                        <CubicDetachedVertex x="-484.944" y="181.533" inRotation="2.21482" inDistance="3.86411" outRotation="-1.08208" outDistance="5.1757"/>
+                        <CubicDetachedVertex x="-477.384" y="167.983" inRotation="2.10621" inDistance="5.17429" outRotation="-2.78046" outDistance="2.88612"/>
+                        <CubicAsymmetricVertex x="-485.464" y="164.863" rotation="-2.78463" inDistance="2.89206" outDistance="73.1193"/>
+                        <CubicAsymmetricVertex x="-680.394" y="67.3134" rotation="-2.55873" inDistance="73.1854" outDistance="59.337"/>
+                        <CubicDetachedVertex x="-810.144" y="-42.6666" inRotation="0.851334" inDistance="59.4554" outRotation="0.0909338" outDistance="6.49681"/>
+                        <CubicAsymmetricVertex x="-790.954" y="-39.4066" rotation="0.238983" inDistance="6.49527" outDistance="42.8787"/>
+                        <CubicDetachedVertex x="-666.334" y="-7.61658" inRotation="-2.90278" inDistance="42.8666" outRotation="0" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="-661.904" y="-6.55664" inRotation="3.14159" inDistance="0.0100098" outRotation="0.228218" outDistance="101.44"/>
+                        <CubicDetachedVertex x="-348.954" y="49.0934" inRotation="-2.99445" inDistance="101.628" outRotation="0" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="-345.454" y="49.6034" inRotation="3.14159" inDistance="0.0100098" outRotation="0.131704" outDistance="102.114"/>
+                        <CubicAsymmetricVertex x="-44.9543" y="82.2034" rotation="0.0756538" inDistance="102.302" outDistance="41.8095"/>
+                        <CubicAsymmetricVertex x="75.0457" y="77.9133" rotation="-0.136726" inDistance="41.7706" outDistance="69.4785"/>
+                        <CubicAsymmetricVertex x="286.046" y="5.00342" rotation="-0.533067" inDistance="69.3594" outDistance="67.1813"/>
+                        <CubicAsymmetricVertex x="442.546" y="-120.667" rotation="-0.851205" inDistance="67.1863" outDistance="159.253"/>
+                        <CubicAsymmetricVertex x="560.886" y="-551.157" rotation="-1.79613" inDistance="161.339" outDistance="77.294"/>
+                        <CubicAsymmetricVertex x="462.376" y="-754.447" rotation="-2.25444" inDistance="77.3262" outDistance="62.3002"/>
+                        <CubicAsymmetricVertex x="323.536" y="-881.147" rotation="-2.62167" inDistance="62.8385" outDistance="14.4725"/>
+                        <CubicAsymmetricVertex x="282.666" y="-912.037" rotation="-1.88307" inDistance="14.857" outDistance="24.6732"/>
+                        <CubicAsymmetricVertex x="317.646" y="-966.885" rotation="-0.632122" inDistance="19.6881" outDistance="23.129"/>
+                        <CubicAsymmetricVertex x="374.426" y="-1006.75" rotation="-0.631186" inDistance="23.1322" outDistance="16.0904"/>
+                        <CubicAsymmetricVertex x="409.046" y="-1040.16" rotation="-0.941762" inDistance="16.158" outDistance="48.8983"/>
+                        <CubicAsymmetricVertex x="406.396" y="-1173.78" rotation="-2.24479" inDistance="49.1213" outDistance="3.73343"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFAE4915" name="Color"/>
+                    </Fill>
+                </Shape>
+            </Node>
+            <Node name="eyes">
+                <Shape x="2360.08" y="1579.61" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="12.4194" y="-269.536" inRotation="3.1372" inDistance="95.561" outRotation="0" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="16.9194" y="-269.536" inRotation="3.14159" inDistance="0.0100098" outRotation="0.00493092" outDistance="64.9107"/>
+                        <CubicAsymmetricVertex x="195.359" y="-195.416" rotation="0.805589" inDistance="65.2933" outDistance="83.0101"/>
+                        <CubicAsymmetricVertex x="266.719" y="25.3945" rotation="1.70498" inDistance="82.8132" outDistance="75.1252"/>
+                        <CubicAsymmetricVertex x="150.54" y="216.795" rotation="2.52611" inDistance="75.1932" outDistance="59.2533"/>
+                        <CubicAsymmetricVertex x="-12.5806" y="269.535" rotation="-3.13885" inDistance="59.3102" outDistance="47.4802"/>
+                        <CubicAsymmetricVertex x="-147.561" y="231.334" rotation="-2.5855" inDistance="47.5845" outDistance="68.0659"/>
+                        <CubicAsymmetricVertex x="-260.5" y="77.0045" rotation="-1.83836" inDistance="67.7283" outDistance="79.0528"/>
+                        <CubicAsymmetricVertex x="-218.451" y="-147.906" rotation="-0.952487" inDistance="78.6927" outDistance="95.1943"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FF03013D" name="Color"/>
+                    </Fill>
+                </Shape>
+                <Shape x="1766.19" y="1523.76" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-84.028" y="-251.827" inRotation="2.64093" inDistance="19.937" outRotation="-0.238849" outDistance="15.8088"/>
+                        <CubicAsymmetricVertex x="-38.188" y="-263.727" rotation="-0.167304" inDistance="15.9122" outDistance="137.277"/>
+                        <CubicAsymmetricVertex x="257.332" y="-75.1068" rotation="1.32399" inDistance="138.835" outDistance="41.0953"/>
+                        <CubicAsymmetricVertex x="256.162" y="59.2432" rotation="1.82443" inDistance="41.1987" outDistance="72.0139"/>
+                        <CubicAsymmetricVertex x="124.242" y="230.993" rotation="2.63381" inDistance="72.183" outDistance="63.8573"/>
+                        <CubicAsymmetricVertex x="-49.688" y="265.063" rotation="-3.01034" inDistance="64.0294" outDistance="98.5677"/>
+                        <CubicAsymmetricVertex x="-253.698" y="85.3632" rotation="-1.84016" inDistance="98.089" outDistance="10.4466"/>
+                        <CubicDetachedVertex x="-260.868" y="54.9431" inRotation="1.29645" inDistance="10.4093" outRotation="-1.75556" outDistance="12.7367"/>
+                        <CubicAsymmetricVertex x="-264.338" y="16.2432" rotation="-1.59323" inDistance="12.703" outDistance="97.6245"/>
+                        <CubicAsymmetricVertex x="-135.768" y="-223.947" rotation="-0.571432" inDistance="97.3934" outDistance="20.2465"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FF03013D" name="Color"/>
+                    </Fill>
+                </Shape>
+            </Node>
+            <Node name="head">
+                <Shape x="2206.96" y="1413.02" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="255.829" y="-436.491" inRotation="-3.02061" inDistance="13.6801" outRotation="-0.374773" outDistance="22.3514"/>
+                        <CubicAsymmetricVertex x="309.639" y="-475.726" rotation="-0.780266" inDistance="22.3584" outDistance="28.7874"/>
+                        <CubicAsymmetricVertex x="369.989" y="-537.532" rotation="-0.800399" inDistance="28.7867" outDistance="66.2677"/>
+                        <CubicAsymmetricVertex x="504.539" y="-631.235" rotation="-0.189172" inDistance="67.9817" outDistance="10.7315"/>
+                        <CubicDetachedVertex x="554.219" y="-632.389" inRotation="-2.82985" inDistance="9.91797" outRotation="1.09083" outDistance="3.72489"/>
+                        <CubicAsymmetricVertex x="561.389" y="-623.643" rotation="0.897252" inDistance="3.73343" outDistance="49.1213"/>
+                        <CubicAsymmetricVertex x="564.039" y="-490.025" rotation="2.20008" inDistance="48.8983" outDistance="16.158"/>
+                        <CubicAsymmetricVertex x="529.419" y="-456.62" rotation="2.51075" inDistance="16.0904" outDistance="23.1322"/>
+                        <CubicAsymmetricVertex x="472.639" y="-416.75" rotation="2.50915" inDistance="23.129" outDistance="19.6881"/>
+                        <CubicAsymmetricVertex x="437.659" y="-361.902" rotation="1.25885" inDistance="24.6732" outDistance="14.857"/>
+                        <CubicAsymmetricVertex x="478.529" y="-331.012" rotation="0.519757" inDistance="14.4725" outDistance="62.8385"/>
+                        <CubicAsymmetricVertex x="617.369" y="-204.312" rotation="0.887171" inDistance="62.3002" outDistance="77.3262"/>
+                        <CubicAsymmetricVertex x="715.879" y="-1.02246" rotation="1.34545" inDistance="77.294" outDistance="161.339"/>
+                        <CubicAsymmetricVertex x="597.539" y="429.468" rotation="2.29037" inDistance="159.253" outDistance="67.1863"/>
+                        <CubicAsymmetricVertex x="441.039" y="555.138" rotation="2.60864" inDistance="67.1813" outDistance="69.3594"/>
+                        <CubicAsymmetricVertex x="230.039" y="628.047" rotation="3.0047" inDistance="69.4785" outDistance="41.7706"/>
+                        <CubicAsymmetricVertex x="110.039" y="632.338" rotation="-3.06596" inDistance="41.8095" outDistance="102.302"/>
+                        <CubicDetachedVertex x="-190.461" y="599.738" inRotation="0.131704" inDistance="102.114" outRotation="3.14159" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="-193.961" y="599.228" inRotation="0" inDistance="0.0100098" outRotation="-2.99445" outDistance="101.628"/>
+                        <CubicDetachedVertex x="-506.911" y="543.578" inRotation="0.228218" inDistance="101.44" outRotation="3.14159" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="-511.341" y="542.518" inRotation="0" inDistance="0.0100098" outRotation="-2.90278" outDistance="42.8666"/>
+                        <CubicAsymmetricVertex x="-635.961" y="510.728" rotation="-2.90221" inDistance="42.8787" outDistance="6.49527"/>
+                        <CubicDetachedVertex x="-655.151" y="507.468" inRotation="0.0909338" inDistance="6.49681" outRotation="-2.5292" outDistance="4.88833"/>
+                        <CubicAsymmetricVertex x="-665.511" y="496.177" rotation="-2.23141" inDistance="4.81075" outDistance="110.332"/>
+                        <CubicAsymmetricVertex x="-713.611" y="209.978" rotation="-1.32982" inDistance="107.352" outDistance="15.1683"/>
+                        <CubicDetachedVertex x="-701.641" y="165.677" inRotation="1.93603" inDistance="15.2028" outRotation="-1.75556" outDistance="12.7367"/>
+                        <CubicAsymmetricVertex x="-705.111" y="126.978" rotation="-1.59323" inDistance="12.703" outDistance="97.6245"/>
+                        <CubicAsymmetricVertex x="-576.541" y="-113.212" rotation="-0.571432" inDistance="97.3934" outDistance="20.2465"/>
+                        <CubicDetachedVertex x="-524.801" y="-141.092" inRotation="2.64093" inDistance="19.937" outRotation="-1.20251" outDistance="1.83299"/>
+                        <CubicAsymmetricVertex x="-522.421" y="-145.752" rotation="-0.989939" inDistance="1.84169" outDistance="30.6701"/>
+                        <CubicAsymmetricVertex x="-458.261" y="-221.323" rotation="-0.783735" inDistance="30.5966" outDistance="42.5679"/>
+                        <CubicAsymmetricVertex x="-361.621" y="-304.642" rotation="-0.658166" inDistance="42.5664" outDistance="45.1389"/>
+                        <CubicAsymmetricVertex x="-245.531" y="-374.262" rotation="-0.463498" inDistance="44.9986" outDistance="59.4301"/>
+                        <CubicAsymmetricVertex x="-78.4612" y="-433.982" rotation="-0.230592" inDistance="59.4233" outDistance="48.6272"/>
+                        <CubicAsymmetricVertex x="75.5388" y="-452.707" rotation="-0.0111295" inDistance="48.523" outDistance="46.813"/>
+                        <CubicAsymmetricVertex x="215.539" y="-444.145" rotation="0.170218" inDistance="46.8169" outDistance="13.6777"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFFD974C" name="Color"/>
+                    </Fill>
+                </Shape>
+            </Node>
+            <Node name="body">
+                <Shape x="1833.09" y="3360.09" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-224.42" y="286.172" inRotation="0.661637" inDistance="4.52472" outRotation="-0.151374" outDistance="33.8875"/>
+                        <CubicAsymmetricVertex x="-129.1" y="253.072" rotation="-0.571941" inDistance="33.8827" outDistance="106.38"/>
+                        <CubicAsymmetricVertex x="6.36987" y="-12.9077" rotation="-1.46884" inDistance="101.523" outDistance="16.1137"/>
+                        <CubicAsymmetricVertex x="10.1799" y="-61.0876" rotation="-1.49862" inDistance="16.1126" outDistance="28.0129"/>
+                        <CubicAsymmetricVertex x="12.9399" y="-145.088" rotation="-1.51972" inDistance="28.0165" outDistance="52.4884"/>
+                        <CubicAsymmetricVertex x="79.4999" y="-278.518" rotation="-0.683748" inDistance="52.6341" outDistance="32.2622"/>
+                        <CubicAsymmetricVertex x="185.42" y="-303.128" rotation="0.475511" inDistance="35.292" outDistance="21.4946"/>
+                        <CubicDetachedVertex x="211.56" y="-261.548" inRotation="-1.71988" inDistance="20.2648" outRotation="1.4207" outDistance="3.61066"/>
+                        <CubicDetachedVertex x="215.89" y="-256.078" inRotation="3.12723" inDistance="4.18036" outRotation="-0.0173154" outDistance="2.89057"/>
+                        <CubicDetachedVertex x="224.42" y="-255.938" inRotation="-3.08977" inDistance="2.89378" outRotation="2.9778" outDistance="6.07125"/>
+                        <CubicDetachedVertex x="206.41" y="-254.748" inRotation="-0.0627479" inDistance="6.06198" outRotation="3.0778" outDistance="19.4496"/>
+                        <CubicAsymmetricVertex x="136.44" y="-236.008" rotation="2.49916" inDistance="20.2461" outDistance="33.948"/>
+                        <CubicAsymmetricVertex x="90.8599" y="-150.588" rotation="1.71319" inDistance="33.053" outDistance="5.56634"/>
+                        <CubicAsymmetricVertex x="88.97" y="-134.088" rotation="1.66388" inDistance="5.57435" outDistance="45.2962"/>
+                        <CubicAsymmetricVertex x="78.6499" y="1.41235" rotation="1.65883" inDistance="45.2962" outDistance="17.9695"/>
+                        <CubicAsymmetricVertex x="72.1699" y="54.9124" rotation="1.71075" inDistance="17.9648" outDistance="67.6009"/>
+                        <CubicAsymmetricVertex x="-6.59009" y="238.902" rotation="2.27429" inDistance="68.0747" outDistance="43.1295"/>
+                        <CubicAsymmetricVertex x="-119.59" y="306.752" rotation="2.98043" inDistance="43.5973" outDistance="10.344"/>
+                        <CubicDetachedVertex x="-150.3" y="308.962" inRotation="-0.0126086" inDistance="10.3208" outRotation="-3.0887" outDistance="24.2139"/>
+                        <CubicAsymmetricVertex x="-214.55" y="292.392" rotation="-2.66946" inDistance="24.4009" outDistance="4.72725"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFAE4915" name="Color"/>
+                    </Fill>
+                </Shape>
+                <Shape x="1653.84" y="2620.07" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-188.224" y="325.914" inRotation="1.29801" inDistance="23.9039" outRotation="-0.386721" outDistance="2.96928"/>
+                        <CubicDetachedVertex x="-180.423" y="321.704" inRotation="2.54334" inDistance="2.96505" outRotation="-0.601037" outDistance="12.3431"/>
+                        <CubicAsymmetricVertex x="-149.874" y="300.794" rotation="-0.612108" inDistance="12.34" outDistance="48.1038"/>
+                        <CubicAsymmetricVertex x="-68.7135" y="184.434" rotation="-1.33186" inDistance="48.2508" outDistance="26.4926"/>
+                        <CubicAsymmetricVertex x="-56.4935" y="105.934" rotation="-1.41126" inDistance="26.4965" outDistance="80.5124"/>
+                        <CubicAsymmetricVertex x="10.9065" y="-114.066" rotation="-1.17081" inDistance="80.618" outDistance="61.7869"/>
+                        <CubicAsymmetricVertex x="96.1765" y="-278.556" rotation="-1.04165" inDistance="61.7178" outDistance="40.4521"/>
+                        <CubicAsymmetricVertex x="163.707" y="-382.496" rotation="-0.935913" inDistance="40.4815" outDistance="9.7624"/>
+                        <CubicDetachedVertex x="181.687" y="-405.536" inRotation="2.22968" inDistance="9.7511" outRotation="-0.785398" outDistance="0.0141559"/>
+                        <CubicDetachedVertex x="188.217" y="-412.646" inRotation="-1.48268" inDistance="2.84086" outRotation="1.66527" outDistance="1.90866"/>
+                        <CubicDetachedVertex x="184.146" y="-405.056" inRotation="-1.06008" inDistance="1.90271" outRotation="2.08471" outDistance="6.4078"/>
+                        <CubicAsymmetricVertex x="175.506" y="-387.917" rotation="1.98741" inDistance="6.41076" outDistance="47.8422"/>
+                        <CubicAsymmetricVertex x="120.026" y="-255.566" rotation="1.92481" inDistance="47.8445" outDistance="79.4145"/>
+                        <CubicAsymmetricVertex x="52.3865" y="-1.06641" rotation="1.71269" inDistance="82.1404" outDistance="19.1626"/>
+                        <CubicDetachedVertex x="44.9165" y="55.9336" inRotation="-1.45467" inDistance="19.1591" outRotation="2.35619" outDistance="0.0141559"/>
+                        <CubicDetachedVertex x="44.4465" y="59.9336" inRotation="-1.5708" inDistance="0.0100098" outRotation="1.67579" outDistance="59.6385"/>
+                        <CubicAsymmetricVertex x="41.0165" y="238.444" rotation="1.46191" inDistance="59.6498" outDistance="5.61332"/>
+                        <CubicDetachedVertex x="43.7565" y="254.534" inRotation="-1.81533" inDistance="5.61731" outRotation="2.33974" outDistance="6.87399"/>
+                        <CubicAsymmetricVertex x="26.8965" y="267.624" rotation="2.48029" inDistance="6.84104" outDistance="47.3015"/>
+                        <CubicAsymmetricVertex x="-66.8435" y="385.934" rotation="2.03651" inDistance="47.1231" outDistance="8.66254"/>
+                        <CubicDetachedVertex x="-77.9635" y="409.424" inRotation="-1.12936" inDistance="8.66024" outRotation="2.01579" outDistance="1.44032"/>
+                        <CubicDetachedVertex x="-80.0735" y="413.154" inRotation="-0.829747" inDistance="1.43686" outRotation="-2.77142" outDistance="3.06779"/>
+                        <CubicDetachedVertex x="-86.4535" y="412.904" inRotation="-0.0404098" inDistance="3.46279" outRotation="-2.80148" outDistance="1.88819"/>
+                        <CubicAsymmetricVertex x="-91.8435" y="411.184" rotation="-2.92901" inDistance="1.8927" outDistance="22.9875"/>
+                        <CubicAsymmetricVertex x="-154.884" y="383.454" rotation="-2.42445" inDistance="23.3816" outDistance="24.4663"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFAE4915" name="Color"/>
+                    </Fill>
+                </Shape>
+                <Shape x="2165.66" y="2723.59" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-452.303" y="138.685" inRotation="-0.449229" inDistance="9.30303" outRotation="-1.58553" outDistance="14.9316"/>
+                        <CubicAsymmetricVertex x="-453.323" y="93.9053" rotation="-1.57374" inDistance="14.93" outDistance="47.5202"/>
+                        <CubicAsymmetricVertex x="-439.063" y="-47.5947" rotation="-1.3675" inDistance="47.5374" outDistance="128.333"/>
+                        <CubicAsymmetricVertex x="-234.563" y="-351.335" rotation="-0.525765" inDistance="130.619" outDistance="141.131"/>
+                        <CubicAsymmetricVertex x="163.387" y="-341.815" rotation="0.535264" inDistance="139.921" outDistance="89.4977"/>
+                        <CubicAsymmetricVertex x="348.227" y="-158.045" rotation="1.02987" inDistance="89.5806" outDistance="58.1637"/>
+                        <CubicAsymmetricVertex x="419.947" y="0.995361" rotation="1.27814" inDistance="58.258" outDistance="60.4502"/>
+                        <CubicAsymmetricVertex x="451.697" y="179.405" rotation="1.49942" inDistance="60.374" outDistance="66.4693"/>
+                        <CubicAsymmetricVertex x="438.087" y="379.905" rotation="1.75915" inDistance="66.4234" outDistance="6.08765"/>
+                        <CubicDetachedVertex x="434.077" y="397.705" inRotation="-1.31146" inDistance="6.08356" outRotation="2.99633" outDistance="5.0431"/>
+                        <CubicDetachedVertex x="419.157" y="400.125" inRotation="-0.157332" inDistance="5.04226" outRotation="-1.5708" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="418.717" y="398.855" inRotation="1.5708" inDistance="0.0100098" outRotation="-1.88525" outDistance="3.49126"/>
+                        <CubicAsymmetricVertex x="416.977" y="374.905" rotation="-1.63238" inDistance="4.15804" outDistance="54.4333"/>
+                        <CubicAsymmetricVertex x="361.377" y="226.885" rotation="-2.25359" inDistance="54.7704" outDistance="55.8512"/>
+                        <CubicAsymmetricVertex x="212.337" y="143.315" rotation="-3.05047" inDistance="56.5252" outDistance="102.204"/>
+                        <CubicAsymmetricVertex x="-31.5632" y="267.405" rotation="2.17128" inDistance="99.2491" outDistance="40.4574"/>
+                        <CubicDetachedVertex x="-84.4133" y="376.425" inRotation="-1.23007" inDistance="40.339" outRotation="1.91538" outDistance="1.80612"/>
+                        <CubicDetachedVertex x="-86.8933" y="380.155" inRotation="-0.691186" inDistance="1.80391" outRotation="-3.13836" outDistance="3.10011"/>
+                        <CubicDetachedVertex x="-96.1934" y="380.175" inRotation="-0.00645762" inDistance="3.10016"/>
+                        <CubicDetachedVertex x="-96.2234" y="378.225" inRotation="1.5708" inDistance="0.0100098" outRotation="-1.5591" outDistance="10.2707"/>
+                        <CubicAsymmetricVertex x="-95.8833" y="347.405" rotation="-1.58323" inDistance="10.2807" outDistance="45.0435"/>
+                        <CubicAsymmetricVertex x="-138.083" y="211.775" rotation="-2.1475" inDistance="45.0139" outDistance="57.9172"/>
+                        <CubicAsymmetricVertex x="-270.103" y="114.065" rotation="-2.85209" inDistance="57.8681" outDistance="52.4737"/>
+                        <CubicAsymmetricVertex x="-427.053" y="126.795" rotation="2.73273" inDistance="52.0162" outDistance="9.30719"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFFEFEFD" name="Color"/>
+                    </Fill>
+                </Shape>
+                <Shape x="2267.15" y="2914.9" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-801.534" y="31.085" inRotation="1.29801" inDistance="23.9039" outRotation="-1.81505" outDistance="36.6375"/>
+                        <CubicAsymmetricVertex x="-804.174" y="-84.395" rotation="-1.40269" inDistance="34.445" outDistance="87.3816"/>
+                        <CubicAsymmetricVertex x="-725.654" y="-334.395" rotation="-1.12937" inDistance="87.3624" outDistance="34.2202"/>
+                        <CubicMirroredVertex x="-680.214" y="-426.425" rotation="-1.05433" distance="34.2238"/>
+                        <CubicAsymmetricVertex x="-628.104" y="-514.895" rotation="-1.02621" inDistance="34.2298" outDistance="45.631"/>
+                        <CubicAsymmetricVertex x="-547.574" y="-631.615" rotation="-0.941238" inDistance="45.3303" outDistance="44.4643"/>
+                        <CubicAsymmetricVertex x="-460.794" y="-721.495" rotation="-0.649266" inDistance="44.6128" outDistance="18.0282"/>
+                        <CubicDetachedVertex x="-403.554" y="-754.155" inRotation="2.81857" inDistance="17.421" outRotation="1.67978" outDistance="3.30967"/>
+                        <CubicAsymmetricVertex x="-400.774" y="-745.915" rotation="0.145306" inDistance="4.47747" outDistance="36.9493"/>
+                        <CubicAsymmetricVertex x="-291.154" y="-729.775" rotation="0.106914" inDistance="36.9507" outDistance="39.8274"/>
+                        <CubicAsymmetricVertex x="-172.654" y="-713.685" rotation="0.118575" inDistance="39.8406" outDistance="26.3751"/>
+                        <CubicAsymmetricVertex x="-94.1543" y="-703.645" rotation="0.130971" inDistance="26.3778" outDistance="1.68435"/>
+                        <CubicAsymmetricVertex x="-89.1543" y="-703.035" rotation="0.0956385" inDistance="1.67758" outDistance="48.9034"/>
+                        <CubicDetachedVertex x="56.8457" y="-688.585" inRotation="-3.05499" inDistance="48.9033" outRotation="0" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="62.3457" y="-688.125" inRotation="3.14159" inDistance="0.0100098" outRotation="0.0738097" outDistance="17.0866"/>
+                        <CubicDetachedVertex x="113.456" y="-684.415" inRotation="-3.06716" inDistance="17.0773" outRotation="0" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="118.346" y="-684.095" inRotation="3.14159" inDistance="0.0100098" outRotation="0.059286" outDistance="44.0474"/>
+                        <CubicDetachedVertex x="250.346" y="-678.075" inRotation="-3.1123" inDistance="44.0489" outRotation="0" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="255.346" y="-677.945" inRotation="3.14159" inDistance="0.0100098" outRotation="0.0224961" outDistance="58.6848"/>
+                        <CubicAsymmetricVertex x="431.346" y="-679.675" rotation="-0.0500292" inDistance="58.6838" outDistance="12.3954"/>
+                        <CubicAsymmetricVertex x="468.346" y="-683.305" rotation="-0.102082" inDistance="12.3953" outDistance="42.4912"/>
+                        <CubicAsymmetricVertex x="583.316" y="-646.845" rotation="0.686091" inDistance="42.0541" outDistance="62.3345"/>
+                        <CubicAsymmetricVertex x="693.326" y="-497.805" rotation="1.10592" inDistance="61.7604" outDistance="32.8343"/>
+                        <CubicDetachedVertex x="733.566" y="-407.335" inRotation="-1.94361" inDistance="32.8357" outRotation="1.5708" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="735.316" y="-402.755" inRotation="-1.5708" inDistance="0.0100098" outRotation="1.2111" outDistance="32.7565"/>
+                        <CubicAsymmetricVertex x="765.866" y="-309.395" rotation="1.29175" inDistance="32.7536" outDistance="61.1764"/>
+                        <CubicAsymmetricVertex x="806.246" y="-121.895" rotation="1.46344" inDistance="61.2522" outDistance="69.2488"/>
+                        <CubicAsymmetricVertex x="756.006" y="90.665" rotation="2.28022" inDistance="71.7099" outDistance="51.4277"/>
+                        <CubicAsymmetricVertex x="629.846" y="152.095" rotation="3.13513" inDistance="51.811" outDistance="4.65"/>
+                        <CubicDetachedVertex x="615.896" y="152.085" inRotation="0.00430534" inDistance="4.64995" outRotation="1.0516" outDistance="1.12873"/>
+                        <CubicDetachedVertex x="617.526" y="155.025" inRotation="-2.06659" inDistance="1.11413" outRotation="3.01335" outDistance="2.58101"/>
+                        <CubicAsymmetricVertex x="609.846" y="156.095" rotation="2.95905" inDistance="2.58315" outDistance="16.6365"/>
+                        <CubicAsymmetricVertex x="560.846" y="165.955" rotation="2.95654" inDistance="16.6633" outDistance="15.2707"/>
+                        <CubicDetachedVertex x="515.896" y="174.795" inRotation="-0.183017" inDistance="15.2751"/>
+                        <CubicDetachedVertex x="514.276" y="175.055" inRotation="0" inDistance="0.0100098" outRotation="3.0073" outDistance="1.49343"/>
+                        <CubicAsymmetricVertex x="509.816" y="175.705" rotation="2.9746" inDistance="1.51082" outDistance="43.6777"/>
+                        <CubicAsymmetricVertex x="380.846" y="198.995" rotation="2.97744" inDistance="43.6677" outDistance="16.2789"/>
+                        <CubicDetachedVertex x="332.586" y="206.405" inRotation="-0.118864" inDistance="16.2747" outRotation="2.99633" outDistance="5.0431"/>
+                        <CubicDetachedVertex x="317.666" y="208.825" inRotation="-0.157332" inDistance="5.04226" outRotation="-1.5708" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="317.226" y="207.555" inRotation="1.5708" inDistance="0.0100098" outRotation="-1.88525" outDistance="3.49126"/>
+                        <CubicAsymmetricVertex x="315.486" y="183.605" rotation="-1.63238" inDistance="4.15804" outDistance="54.4333"/>
+                        <CubicAsymmetricVertex x="259.886" y="35.585" rotation="-2.25359" inDistance="54.7704" outDistance="55.8512"/>
+                        <CubicAsymmetricVertex x="110.846" y="-47.9851" rotation="-3.05047" inDistance="56.5252" outDistance="102.204"/>
+                        <CubicAsymmetricVertex x="-133.054" y="76.105" rotation="2.17128" inDistance="99.2491" outDistance="40.4574"/>
+                        <CubicDetachedVertex x="-185.904" y="185.125" inRotation="-1.23007" inDistance="40.339" outRotation="1.91538" outDistance="1.80612"/>
+                        <CubicDetachedVertex x="-188.384" y="188.855" inRotation="-0.691186" inDistance="1.80391" outRotation="-3.13836" outDistance="3.10011"/>
+                        <CubicDetachedVertex x="-197.684" y="188.875" inRotation="-0.00645762" inDistance="3.10016" outRotation="3.10144" outDistance="3.98319"/>
+                        <CubicDetachedVertex x="-209.644" y="189.255" inRotation="-0.00250871" inDistance="3.99" outRotation="2.9778" outDistance="6.07125"/>
+                        <CubicDetachedVertex x="-227.654" y="190.445" inRotation="-0.0627479" inDistance="6.06198" outRotation="3.0778" outDistance="19.4496"/>
+                        <CubicAsymmetricVertex x="-297.624" y="209.185" rotation="2.49916" inDistance="20.2461" outDistance="33.948"/>
+                        <CubicAsymmetricVertex x="-343.204" y="294.605" rotation="1.71319" inDistance="33.053" outDistance="5.56634"/>
+                        <CubicAsymmetricVertex x="-345.094" y="311.105" rotation="1.66388" inDistance="5.57435" outDistance="45.2962"/>
+                        <CubicAsymmetricVertex x="-355.414" y="446.605" rotation="1.65883" inDistance="45.2962" outDistance="17.9695"/>
+                        <CubicAsymmetricVertex x="-361.894" y="500.105" rotation="1.71075" inDistance="17.9648" outDistance="67.6009"/>
+                        <CubicAsymmetricVertex x="-440.654" y="684.095" rotation="2.27429" inDistance="68.0747" outDistance="43.1295"/>
+                        <CubicAsymmetricVertex x="-553.654" y="751.945" rotation="2.98043" inDistance="43.5973" outDistance="10.344"/>
+                        <CubicDetachedVertex x="-584.364" y="754.155" inRotation="-0.0126086" inDistance="10.3208" outRotation="-3.0887" outDistance="24.2139"/>
+                        <CubicAsymmetricVertex x="-648.614" y="737.585" rotation="-2.66946" inDistance="24.4009" outDistance="4.72725"/>
+                        <CubicDetachedVertex x="-658.484" y="731.365" inRotation="0.661637" inDistance="4.52472" outRotation="-2.67915" outDistance="3.76551"/>
+                        <CubicAsymmetricVertex x="-668.214" y="725.625" rotation="-2.54683" inDistance="3.76652" outDistance="96.018"/>
+                        <CubicAsymmetricVertex x="-758.684" y="449.665" rotation="-1.5182" inDistance="87.8826" outDistance="36.3303"/>
+                        <CubicAsymmetricVertex x="-747.644" y="341.265" rotation="-1.42959" inDistance="36.3297" outDistance="51.0178"/>
+                        <CubicAsymmetricVertex x="-718.374" y="190.605" rotation="-1.31599" inDistance="51.032" outDistance="23.447"/>
+                        <CubicDetachedVertex x="-693.384" y="118.325" inRotation="2.0111" inDistance="23.1809" outRotation="-2.77142" outDistance="3.06779"/>
+                        <CubicDetachedVertex x="-699.764" y="118.075" inRotation="-0.0404098" inDistance="3.46279" outRotation="-2.80148" outDistance="1.88819"/>
+                        <CubicAsymmetricVertex x="-705.154" y="116.355" rotation="-2.92901" inDistance="1.8927" outDistance="22.9875"/>
+                        <CubicAsymmetricVertex x="-768.194" y="88.625" rotation="-2.42445" inDistance="23.3816" outDistance="24.4663"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFFD974C" name="Color"/>
+                    </Fill>
+                </Shape>
+            </Node>
+            <Node name="legs">
+                <Shape x="2337.87" y="3398.16" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-211.924" y="298.417" inRotation="0.60474" inDistance="23.8499" outRotation="-0.327744" outDistance="1.58433"/>
+                        <CubicDetachedVertex x="-207.374" y="297.057" inRotation="2.97021" inDistance="1.58325" outRotation="-0.174537" outDistance="9.44352"/>
+                        <CubicAsymmetricVertex x="-179.374" y="292.877" rotation="-0.163411" inDistance="9.43657" outDistance="65.2189"/>
+                        <CubicAsymmetricVertex x="-21.4436" y="181.527" rotation="-1.02409" inDistance="64.3612" outDistance="61.6687"/>
+                        <CubicDetachedVertex x="27.6565" y="24.6868" inRotation="1.66475" inDistance="60.9689" outRotation="-1.47583" outDistance="3.37532"/>
+                        <CubicAsymmetricVertex x="28.6565" y="14.6067" rotation="-1.47052" inDistance="3.37703" outDistance="45.7499"/>
+                        <CubicAsymmetricVertex x="38.8064" y="-122.163" rotation="-1.47797" inDistance="45.718" outDistance="66.0243"/>
+                        <CubicAsymmetricVertex x="124.937" y="-292.403" rotation="-0.70079" inDistance="66.4383" outDistance="19.6642"/>
+                        <CubicAsymmetricVertex x="182.126" y="-318.403" rotation="0.157615" inDistance="21.2738" outDistance="13.7607"/>
+                        <CubicAsymmetricVertex x="211.766" y="-285.693" rotation="1.7067" inDistance="15.0276" outDistance="3.54268"/>
+                        <CubicAsymmetricVertex x="210.266" y="-275.163" rotation="1.68682" inDistance="3.54383" outDistance="2.84923"/>
+                        <CubicDetachedVertex x="210.866" y="-268.533" inRotation="-1.95624" inDistance="2.63313" outRotation="2.776" outDistance="5.84634"/>
+                        <CubicAsymmetricVertex x="196.846" y="-262.513" rotation="2.5637" inDistance="6.07702" outDistance="17.2632"/>
+                        <CubicDetachedVertex x="149.697" y="-216.253" inRotation="-0.965104" inDistance="17.4062" outRotation="2.19421" outDistance="27.5777"/>
+                        <CubicAsymmetricVertex x="119.437" y="-140.663" rotation="1.7317" inDistance="27.5089" outDistance="1.12463"/>
+                        <CubicDetachedVertex x="119.096" y="-137.363" inRotation="-1.49879" inDistance="1.11299" outRotation="1.80574" outDistance="7.2595"/>
+                        <CubicAsymmetricVertex x="115.886" y="-115.173" rotation="1.69165" inDistance="7.26345" outDistance="7.05143"/>
+                        <CubicDetachedVertex x="113.546" y="-94.1633" inRotation="-1.46139" inDistance="7.05217" outRotation="1.67516" outDistance="1.24677"/>
+                        <CubicDetachedVertex x="113.336" y="-90.4534" inRotation="-1.54678" inDistance="1.25036" outRotation="1.70094" outDistance="1.92645"/>
+                        <CubicDetachedVertex x="112.626" y="-84.7134" inRotation="-1.47219" inDistance="1.92929" outRotation="1.66622" outDistance="43.6586"/>
+                        <CubicAsymmetricVertex x="101.626" y="45.7866" rotation="1.66806" inDistance="43.6563" outDistance="101.329"/>
+                        <CubicAsymmetricVertex x="-49.9436" y="300.537" rotation="2.68156" inDistance="106.107" outDistance="28.4475"/>
+                        <CubicDetachedVertex x="-133.033" y="318.837" inRotation="-0.0194476" inDistance="28.2854" outRotation="-3.07912" outDistance="1.443"/>
+                        <CubicDetachedVertex x="-137.374" y="318.647" inRotation="0.0207076" inDistance="1.45026" outRotation="-3.11897" outDistance="23.4359"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFAE4915" name="Color"/>
+                    </Fill>
+                </Shape>
+                <Shape x="2305.62" y="3291.41" name="path">
+                    <PointsPath isClosed="true" name="Path">
+                        <CubicDetachedVertex x="-226.847" y="-187.665" inRotation="1.71733" inDistance="2.46637" outRotation="-0.691186" outDistance="1.80391"/>
+                        <CubicDetachedVertex x="-224.367" y="-191.395" inRotation="1.91538" inDistance="1.80612" outRotation="-1.23007" outDistance="40.339"/>
+                        <CubicAsymmetricVertex x="-171.517" y="-300.415" rotation="-0.970191" inDistance="40.4574" outDistance="99.2491"/>
+                        <CubicAsymmetricVertex x="72.3828" y="-424.505" rotation="0.091239" inDistance="102.204" outDistance="56.5252"/>
+                        <CubicAsymmetricVertex x="221.423" y="-340.935" rotation="0.887956" inDistance="55.8512" outDistance="54.7704"/>
+                        <CubicAsymmetricVertex x="277.023" y="-192.915" rotation="1.50822" inDistance="54.4333" outDistance="4.15804"/>
+                        <CubicDetachedVertex x="278.763" y="-168.965" inRotation="-1.88525" inDistance="3.49126" outRotation="1.5708" outDistance="0.0100098"/>
+                        <CubicDetachedVertex x="279.203" y="-167.695" inRotation="-1.5708" inDistance="0.0100098" outRotation="2.98346" outDistance="12.1922"/>
+                        <CubicDetachedVertex x="243.123" y="-161.785" inRotation="-0.203185" inDistance="12.1907" outRotation="2.776" outDistance="5.84634"/>
+                        <CubicAsymmetricVertex x="229.103" y="-155.765" rotation="2.5637" inDistance="6.07702" outDistance="17.2632"/>
+                        <CubicDetachedVertex x="181.953" y="-109.505" inRotation="-0.965104" inDistance="17.4062" outRotation="2.19421" outDistance="27.5777"/>
+                        <CubicAsymmetricVertex x="151.693" y="-33.9146" rotation="1.7317" inDistance="27.5089" outDistance="1.12463"/>
+                        <CubicDetachedVertex x="151.353" y="-30.6145" inRotation="-1.49879" inDistance="1.11299" outRotation="1.80574" outDistance="7.2595"/>
+                        <CubicAsymmetricVertex x="148.143" y="-8.42456" rotation="1.69165" inDistance="7.26345" outDistance="7.05143"/>
+                        <CubicDetachedVertex x="145.803" y="12.5854" inRotation="-1.46139" inDistance="7.05217" outRotation="1.67516" outDistance="1.24677"/>
+                        <CubicDetachedVertex x="145.593" y="16.2954" inRotation="-1.54678" inDistance="1.25036" outRotation="1.70094" outDistance="1.92645"/>
+                        <CubicDetachedVertex x="144.883" y="22.0354" inRotation="-1.47219" inDistance="1.92929" outRotation="1.66622" outDistance="43.6586"/>
+                        <CubicAsymmetricVertex x="133.883" y="152.535" rotation="1.66806" inDistance="43.6563" outDistance="101.329"/>
+                        <CubicAsymmetricVertex x="-17.6873" y="407.285" rotation="2.68156" inDistance="106.107" outDistance="28.4475"/>
+                        <CubicDetachedVertex x="-100.777" y="425.585" inRotation="-0.0194476" inDistance="28.2854" outRotation="-3.07912" outDistance="1.443"/>
+                        <CubicDetachedVertex x="-105.117" y="425.396" inRotation="0.0207076" inDistance="1.45026" outRotation="-3.11897" outDistance="23.4359"/>
+                        <CubicDetachedVertex x="-179.667" y="405.166" inRotation="0.60474" inDistance="23.8499" outRotation="-2.66607" outDistance="38.4228"/>
+                        <CubicAsymmetricVertex x="-251.807" y="317.125" rotation="-1.9898" inDistance="37.2632" outDistance="63.8319"/>
+                        <CubicAsymmetricVertex x="-278.297" y="125.585" rotation="-1.5224" inDistance="62.9528" outDistance="67.389"/>
+                        <CubicAsymmetricVertex x="-253.627" y="-74.9146" rotation="-1.39066" inDistance="67.3898" outDistance="34.8845"/>
+                        <CubicDetachedVertex x="-229.247" y="-180.675" inRotation="1.89955" inDistance="34.7827" outRotation="-1.18506" outDistance="2.47165"/>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFFD974C" name="Color"/>
+                    </Fill>
+                </Shape>
+            </Node>
+        </Node>
+    </Artboard>
+</Rive>

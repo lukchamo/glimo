@@ -5,9 +5,10 @@
 // back slides to the other side instead of teleporting. Transitions, not keyframes, so a
 // quick second turn picks up from wherever the first one is.
 
-import { AVATARS, type Avatar, Glim } from '@glimo/glim';
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
-import { useCopy, useLocale } from '../lib/i18n';
+import { CHARACTERS as AVATARS, type Character as Avatar } from '../lib/characters';
+import { useCopy } from '../lib/i18n';
+import { Character } from './Character';
 
 const STEP = 360 / AVATARS.length;
 /** A swipe this long, or this fast (px per ms), turns the stage one step. */
@@ -48,7 +49,6 @@ export function Turntable({
   onChange: (avatar: Avatar) => void;
 }) {
   const copy = useCopy();
-  const locale = useLocale();
   const [turn, setTurn] = useState(() => Math.max(0, AVATARS.indexOf(value)));
   const swipe = useRef<{ x: number; at: number; id: number } | null>(null);
   const count = AVATARS.length;
@@ -127,15 +127,7 @@ export function Turntable({
                 zIndex: Math.round(place.scale * 100),
               }}
             >
-              <Glim
-                state="idle"
-                avatar={avatar}
-                size={120}
-                seed={avatar}
-                locale={locale}
-                alive={inFront}
-                alt=""
-              />
+              <Character avatar={avatar} state="idle" size={120} seed={avatar} alive={inFront} />
             </button>
           );
         })}

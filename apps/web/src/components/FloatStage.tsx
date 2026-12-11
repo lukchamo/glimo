@@ -1,14 +1,20 @@
 // The floating glim, alone: used by the desktop app (/v/:id?float) and by the vitrina's
 // floating window. It tells you the news in a bubble (done, or it needs you) with the
-// agent's own words, and you can poke it, or pick it up and drop it somewhere else.
+// agent's own words, and you can poke it, or pick it up and drop it somewhere else. It hangs
+// from the point you hold and swings with your hand (lib/swing.ts): fling it hard and it goes
+// over the top; let go after that and it comes down dizzy for a moment.
 // On the desktop, when you are away from your AI, it calls you itself: it comes to the
 // front, hops to get your attention every few seconds, and the bubble waits for you.
 
-import { type Avatar, Glim, type Reaction, taskFromStatus } from '@glimo/glim';
+import { type Reaction, taskFromStatus } from '@glimo/glim';
 import type { GlimoStatus } from '@glimo/spec';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
-import { useCopy, useLocale } from '../lib/i18n';
+import type { Character as Pick } from '../lib/characters';
+import { useCopy } from '../lib/i18n';
+import { motionOff } from '../lib/motion';
+import { createSwing } from '../lib/swing';
 import { useSettled } from '../lib/useSettled';
+import { Character } from './Character';
 
 /** What the desktop app adds to the page (apps/desktop/src/preload.cts). Absent in a browser. */
 interface DesktopBridge {
@@ -26,6 +32,8 @@ interface DesktopBridge {
   onAvatar?(listener: (avatar: string) => void): () => void;
   /** Take a little walk; the app answers how many pixels (negative is left), 0 to stay. */
   stroll?(): Promise<number>;
+  /** Whether the mouse is over the character or its bubble: only then the window takes clicks. */
+  solid?(on: boolean): void;
 }
 
 declare global {
@@ -42,14 +50,14 @@ const DONE_BUBBLE_MS = 8000;
 /** A press that moves less than this is a poke, not a drag. */
 const DRAG_SLOP = 4;
 const LAND_MS = 360;
+/** As long as the dizzy sway lasts (site.css, float-dizzy). */
+const DIZZY_MS = 2400;
+/** Its centre of mass, as a share of its box: the body sits low in it. */
+const CENTER = { x: 0.5, y: 0.62 } as const;
 /** While nothing is going on, a little walk every two to five minutes. */
 const STROLL_EVERY_MS = [120_000, 300_000] as const;
 /** As long as the app takes to move the window (apps/desktop/src/stroll.ts). */
 const STROLL_MS = 1500;
-
-const motionOff = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-  document.documentElement.dataset.glimMotion === 'off';
 
 const isNews = (state: string): state is News['kind'] =>
   state === 'done' || state === 'waiting' || state === 'tired';
@@ -60,18 +68,28 @@ export function FloatStage({
   size,
 }: {
   agent: GlimoStatus | undefined;
-  avatar: Avatar;
+  avatar: Pick;
   size: number;
 }) {
   const copy = useCopy();
-  const locale = useLocale();
   const shown = useSettled(agent);
   const [news, setNews] = useState<News | null>(null);
   const [reaction, setReaction] = useState<{ kind: Reaction; id: number } | null>(null);
-  const [hold, setHold] = useState<'drag' | 'land' | null>(null);
+  const [hold, setHold] = useState<'drag' | 'fall' | 'land' | 'dizzy' | null>(null);
   const [walk, setWalk] = useState<{ side: 'left' | 'right'; id: number } | null>(null);
   const previous = useRef<GlimoStatus | undefined>(undefined);
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const body = useRef<HTMLButtonElement>(null);
+  // The swing while you hold it and while it stands up again: one frame at a time, and only
+  // then. It stops as soon as it is upright and still.
+  const motion = useRef<{
+    swing: ReturnType<typeof createSwing>;
+    hand: { x: number; y: number };
+    held: boolean;
+    last: number;
+    frame: number;
+  } | null>(null);
+  useEffect(() => () => cancelAnimationFrame(motion.current?.frame ?? 0), []);
   const dragged = useRef(false);
 
   const react = (kind: Reaction) => setReaction({ kind, id: Date.now() });
@@ -139,8 +157,12 @@ export function FloatStage({
   }, [news]);
 
   useEffect(() => {
-    if (hold !== 'land') return;
-    const timer = setTimeout(() => setHold(null), LAND_MS);
+    if (hold !== 'land' && hold !== 'dizzy') return;
+    // Dizzy over while it is still turning upright: it keeps turning from where you held it.
+    const timer = setTimeout(
+      () => setHold(hold === 'dizzy' && motion.current ? 'fall' : null),
+      hold === 'land' ? LAND_MS : DIZZY_MS,
+    );
     return () => clearTimeout(timer);
   }, [hold]);
 
@@ -169,11 +191,67 @@ export function FloatStage({
   }, [walk]);
 
   // Pick it up and drop it: only the desktop app can move its window.
+  // In the app the window is bigger than the character (room to swing) and lets clicks
+  // through to whatever is behind it, except over the character and its bubble.
+  useEffect(() => {
+    const solid = window.glimoDesktop?.solid;
+    if (!solid) return;
+    let over = false;
+    const onMove = (event: MouseEvent) => {
+      const now =
+        event.target instanceof Element &&
+        event.target.closest('.float__body, .float__bubble') !== null;
+      if (now === over) return;
+      over = now;
+      solid(now);
+    };
+    // A touch or a pen sends no mouse move first: pointerover covers them.
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('pointerover', onMove);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('pointerover', onMove);
+    };
+  }, []);
+
   const desktop = typeof window !== 'undefined' ? window.glimoDesktop : undefined;
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 || !desktop) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = { x: event.clientX - box.left, y: event.clientY - box.top };
+    // Where you hold it: it hangs and turns from that point, the only one with support.
+    event.currentTarget.style.setProperty(
+      '--float-grip',
+      `${Math.round(at.x)}px ${Math.round(at.y)}px`,
+    );
     press.current = { x: event.screenX, y: event.screenY, moved: false };
+    cancelAnimationFrame(motion.current?.frame ?? 0);
+    motion.current = motionOff()
+      ? null
+      : {
+          swing: createSwing(at, { x: box.width * CENTER.x, y: box.height * CENTER.y }),
+          hand: { x: event.screenX, y: event.screenY },
+          held: true,
+          last: 0,
+          frame: 0,
+        };
+  };
+  const step = (time: number) => {
+    const now = motion.current;
+    const element = body.current;
+    if (!now || !element) return;
+    const dt = now.last ? Math.min(time - now.last, 50) : 0;
+    now.last = time;
+    const degrees = now.held ? now.swing.hold(dt, now.hand) : now.swing.fall(dt);
+    if (!now.held && now.swing.settled()) {
+      element.style.rotate = '';
+      motion.current = null;
+      setHold((was) => (was === 'dizzy' ? was : 'land'));
+      return;
+    }
+    element.style.rotate = `${degrees.toFixed(2)}deg`;
+    now.frame = requestAnimationFrame(step);
   };
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const start = press.current;
@@ -183,8 +261,11 @@ export function FloatStage({
       start.moved = true;
       setHold('drag');
       desktop.dragStart();
+      if (motion.current) motion.current.frame = requestAnimationFrame(step);
     }
     desktop.dragMove();
+    // The window follows the cursor, so the screen position is where the hand really is.
+    if (motion.current) motion.current.hand = { x: event.screenX, y: event.screenY };
   };
   const onPointerUp = () => {
     const start = press.current;
@@ -192,7 +273,11 @@ export function FloatStage({
     if (!start?.moved || !desktop) return;
     desktop.dragEnd();
     dragged.current = true;
-    setHold('land');
+    // It stands up again from wherever it was, then lands; dizzy, it starts reeling right away.
+    if (motion.current) {
+      motion.current.held = false;
+      setHold(motion.current.swing.dizzy() ? 'dizzy' : 'fall');
+    } else setHold('land');
   };
   // A click that was the end of a drag is not a poke.
   const onClick = () => {
@@ -216,6 +301,7 @@ export function FloatStage({
       </div>
       <button
         type="button"
+        ref={body}
         className="float__body"
         data-hold={hold ?? undefined}
         data-call={news?.stay ? '' : undefined}
@@ -227,21 +313,29 @@ export function FloatStage({
         onPointerCancel={onPointerUp}
         onClick={onClick}
       >
+        {hold === 'dizzy' && (
+          // Three little stars circling its head while it gets its balance back.
+          <span className="float__dizzy" aria-hidden="true">
+            <span>
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
+        )}
         {agent ? (
-          <Glim
-            state={shown ?? agent.state}
+          <Character
             avatar={avatar}
+            state={shown ?? agent.state}
             task={taskFromStatus(agent)}
             reaction={reaction ?? undefined}
             size={size}
             seed={agent.agent.id}
-            locale={locale}
-            alt=""
           />
         ) : (
           // No agent has reported yet: the character waits, asleep and faded.
           <span className="float__idle">
-            <Glim state="sleeping" avatar={avatar} size={size} locale={locale} alive={false} />
+            <Character avatar={avatar} state="sleeping" size={size} alive={false} />
           </span>
         )}
       </button>

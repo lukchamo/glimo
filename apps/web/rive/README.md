@@ -1,0 +1,24 @@
+# Rive trial (branch `prueba-rive`)
+
+A trial of the Rive engine for one character, "Buddy" ("Compa"), to show Luis.
+Not part of the product rules yet: it adds a dependency and a JavaScript render loop.
+
+- `buddy.svg`: the drawing (from Recraft, free plan, not for commercial use), cleaned.
+- `buddy.converted.rml`: `rive svg buddy.svg --out=buddy.converted.rml --artboard=Sentado --size=500x500`.
+- `build-buddy.mjs`: regroups the parts with pivots and writes the animations and the
+  state machine: `node build-buddy.mjs buddy.converted.rml <project>/scene.rml`.
+- `../public/rive/buddy.riv`: `rive <project> --publish` (watermarked on the free plan).
+
+The state machine reads three view model numbers. `RiveCharacter.tsx` writes them.
+
+- `state`: 0 idle, 1 working, 2 waiting, 3 thinking, 4 blocked, 5 done, 6 tired, 7 sleeping.
+  Each state keys the pose and its signal (dots, "!", no entry, check, battery, "zz"),
+  so a state never rests on colour alone.
+- `task`: 0 none, 1 think, 2 write, 3 search, 4 code, 5 call. The props: paper and pencil,
+  magnifier, laptop, phone. Think shows nothing extra: the thinking dots already say it.
+- Arms: drawn in the builder (the drawing had them fused to the body) and hung from the
+  shoulders, so every state, task and reaction can move them.
+- `reaction`: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief. Each plays once and returns to rest;
+  the component puts the number back to 0 after 250 ms, ready for the next one.
+
+A fourth layer blinks on its own. Reduced motion and `data-glim-motion="off"` pause the player.
