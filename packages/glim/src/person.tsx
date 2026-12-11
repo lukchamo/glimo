@@ -106,7 +106,7 @@ type Fill = (name: string) => string;
  * the chin, tired already yawns and sleeping already sleeps.
  */
 type Ambient = 'coffee' | 'wave' | 'thumb' | 'scratch';
-type Gesture = GlimTask | Ambient;
+export type Gesture = GlimTask | Ambient;
 
 const AMBIENT: Partial<Record<GlimState, Gesture>> = {
   thinking: 'think',
@@ -123,7 +123,7 @@ const AMBIENT: Partial<Record<GlimState, Gesture>> = {
 const IDLE_ROUND: readonly Gesture[] = ['coffee', 'think', 'write', 'wave'];
 
 /** The gestures to draw: the task, the idle round, or the state's own gesture. */
-function gesturesFor(state: GlimState, task: GlimTask | null): readonly Gesture[] {
+export function gesturesFor(state: GlimState, task: GlimTask | null): readonly Gesture[] {
   if (task) return [task];
   if (state === 'idle') return IDLE_ROUND;
   const own = AMBIENT[state];
@@ -136,26 +136,70 @@ const SLEEVE: Partial<Record<Gesture, string>> = {
   think: 'M57 104C57 95 58.5 87 61 80.5L69 82C68 89 68.5 96 70 104Z',
   search: 'M73.5 60.5L84 104H95L81 58Z',
   call: 'M79.5 61L84 104H95L87.5 59Z',
-  wave: 'M70 84L79 94L95 77L87.5 69Z',
-  scratch: 'M70 84L79 94L98.5 66L91 58Z',
+  // A raised arm takes the whole shoulder with it: the sleeve covers the shirt's edge from
+  // the collar to the side, so the body has one right arm, never a shoulder and an arm.
+  wave: 'M72 87C80 85 87 81 91.5 74L102 78.5C101.5 87 100 95 99 104H84C83.5 98.5 79 93 72 90.5Z',
+  scratch: 'M72 87C80 84 86 74 89.5 61L99.5 64.5C101 78 100 92 99 104H84C83.5 98.5 79 93 72 90.5Z',
   coffee: HAND_IN_FRONT,
   thumb: HAND_IN_FRONT,
 };
 
 /** A raised arm bends at the elbow: the forearm, in skin, goes from the sleeve to the hand. */
 const FOREARM: Partial<Record<Gesture, string>> = {
-  wave: 'M87 73.5Q91 77 95 73L93 50H85.5Z',
+  wave: 'M90.5 77L89 54Q94.5 50.5 99.5 54L101.5 79Z',
   scratch: 'M90.5 63Q95 67 98.5 62L84.5 27L78 31Z',
 };
 
 function TaskSleeve({ task, url }: { task: Gesture; url: Fill }): ReactNode {
   const d = SLEEVE[task];
   const arm = FOREARM[task];
+  // Waving, the forearm and the hand move as one, from the elbow, out of the sleeve.
+  const forearm = arm && <path d={arm} fill={url('ear')} />;
   return (
     <>
-      {arm && <path d={arm} fill={url('ear')} />}
+      {task === 'wave' ? (
+        <g className="glim__hello">
+          {forearm}
+          <OpenHand url={url} />
+        </g>
+      ) : (
+        forearm
+      )}
       {d && <path className="glim__sleeve" d={d} fill={url('shirt')} />}
     </>
+  );
+}
+
+/** An open hand at the top of the raised forearm, palm out, saying hello. */
+function OpenHand({ url }: { url: Fill }): ReactNode {
+  return (
+    <g transform="translate(5 2)">
+      <ellipse
+        cx="83.2"
+        cy="46.5"
+        rx="1.5"
+        ry="3.4"
+        transform="rotate(-35 83.2 46.5)"
+        fill={url('ear')}
+      />
+      {[
+        [85, 38.6, -10],
+        [88, 37.4, -3],
+        [91, 37.8, 4],
+        [93.6, 40, 12],
+      ].map(([x, y, turn]) => (
+        <ellipse
+          key={x}
+          cx={x}
+          cy={y}
+          rx="1.4"
+          ry="3.6"
+          transform={`rotate(${turn} ${x} ${y})`}
+          fill={url('ear')}
+        />
+      ))}
+      <ellipse cx="89" cy="46" rx="5.4" ry="5.8" fill={url('ear')} />
+    </g>
   );
 }
 
@@ -237,37 +281,6 @@ function TaskInFront({ task, url }: { task: Gesture; url: Fill }): ReactNode {
           <rect className="glim__mug-body" x="59" y="81" width="15" height="15" rx="2.6" />
           <ellipse className="glim__mug-coffee" cx="66.5" cy="81.6" rx="6.6" ry="1.4" />
           <ellipse cx="74.5" cy="91" rx="4.4" ry="4.6" fill={url('ear')} />
-        </g>
-      );
-    case 'wave':
-      // Waiting for you: an open hand raised beside the head, saying hello.
-      return (
-        <g className="glim__hello">
-          <ellipse
-            cx="83.2"
-            cy="46.5"
-            rx="1.5"
-            ry="3.4"
-            transform="rotate(-35 83.2 46.5)"
-            fill={url('ear')}
-          />
-          {[
-            [85, 38.6, -10],
-            [88, 37.4, -3],
-            [91, 37.8, 4],
-            [93.6, 40, 12],
-          ].map(([x, y, turn]) => (
-            <ellipse
-              key={x}
-              cx={x}
-              cy={y}
-              rx="1.4"
-              ry="3.6"
-              transform={`rotate(${turn} ${x} ${y})`}
-              fill={url('ear')}
-            />
-          ))}
-          <ellipse cx="89" cy="46" rx="5.4" ry="5.8" fill={url('ear')} />
         </g>
       );
     case 'thumb':

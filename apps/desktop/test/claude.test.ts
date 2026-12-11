@@ -1,84 +1,160 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-// The CLI's own logic for adding and removing its hooks, exactly as the app uses it.
+// The CLI's own logic for installing its runner, exactly as the app uses it.
 // @ts-expect-error The CLI is plain JavaScript with no type declarations (zero dependencies).
-import { withClaudeHooks } from '../../../packages/cli/bin/glimo.mjs';
-import { hookCommand, isConnected, setConnected, type WithHooks } from '../src/claude.js';
+import * as cliHooks from '../../../packages/cli/bin/hooks.mjs';
+import {
+  type GlimoHooks,
+  hasLegacy,
+  isConnected,
+  type Place,
+  runnerPath,
+  setConnected,
+} from '../src/claude.js';
 
-const place = {
-  node: 'node',
-  exe: 'C:\\Program Files\\Glimo\\Glimo.exe',
-  hookFile: 'C:\\Users\\me\\AppData\\Local\\Programs\\Glimo\\resources\\hook\\hook.mjs',
-  localFile: 'C:\\Users\\me\\AppData\\Roaming\\@glimo\\desktop\\local.json',
-  locale: 'es' as const,
-};
-const withHooks = withClaudeHooks as WithHooks;
+const hooks = cliHooks as GlimoHooks;
+const RUNNER = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  'packages',
+  'cli',
+  'bin',
+  'claude-hook.mjs',
+);
+const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
-describe('hookCommand', () => {
-  it('runs the hook with Node.js when there is one, with the app otherwise', () => {
-    expect(hookCommand(place)).toBe(
-      `node "${place.hookFile}" hook "${place.localFile}" --locale es --read-questions`,
-    );
-    expect(hookCommand({ ...place, node: null, locale: 'en' })).toBe(
-      `"${place.exe}" --glimo-hook "${place.hookFile}" hook "${place.localFile}" --read-questions`,
-    );
-  });
-});
+function sandbox(): Place {
+  const home = mkdtempSync(join(tmpdir(), 'glimo-claude-'));
+  return {
+    launcher: ['node'],
+    glimoDir: join(home, '.glimo'),
+    runnerSource: RUNNER,
+    settingsFile: join(home, '.claude', 'settings.json'),
+    vitrina: { url: 'http://127.0.0.1:47821', id: 'vlocal', key: 'gk_local' },
+    locale: 'es',
+  };
+}
+
+const settingsText = (place: Place) =>
+  existsSync(place.settingsFile) ? readFileSync(place.settingsFile, 'utf8') : null;
 
 describe('connecting Claude Code', () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'glimo-claude-')), 'settings.json');
-  const command = hookCommand(place);
+  const place = sandbox();
+  const otherHook = { hooks: [{ type: 'command', command: 'echo hi' }] };
 
-  it('adds the hooks and keeps everything else', () => {
+  it('installs the runner beside its options and keeps every other setting', () => {
+    mkdirSync(join(place.settingsFile, '..'), { recursive: true });
     writeFileSync(
-      file,
-      JSON.stringify({
-        model: 'opus',
-        hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] },
-      }),
+      place.settingsFile,
+      JSON.stringify({ model: 'opus', hooks: { Stop: [otherHook] } }),
     );
-    expect(isConnected(readFileSync(file, 'utf8'), place.hookFile)).toBe(false);
-    expect(setConnected(file, command, withHooks)).toBe(true);
-    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    expect(isConnected(settingsText(place), place.glimoDir, 'vlocal')).toBe(false);
+    expect(setConnected(place, hooks)).toBe(true);
+
+    expect(readFileSync(runnerPath(place.glimoDir), 'utf8')).toBe(readFileSync(RUNNER, 'utf8'));
+    expect(read(join(place.glimoDir, 'hook.json'))).toEqual({
+      url: 'http://127.0.0.1:47821',
+      id: 'vlocal',
+      key: 'gk_local',
+      locale: 'es',
+      readQuestions: true,
+    });
+    const saved = read(place.settingsFile);
     expect(saved.model).toBe('opus');
     expect(saved.hooks.Stop).toHaveLength(2);
-    expect(saved.hooks.PreToolUse[0].hooks[0].command).toBe(command);
-    expect(isConnected(readFileSync(file, 'utf8'), place.hookFile)).toBe(true);
-  });
-
-  it('adds the moments a newer version listens to, and leaves the file alone otherwise', () => {
-    const saved = JSON.parse(readFileSync(file, 'utf8'));
-    delete saved.hooks.StopFailure;
-    writeFileSync(file, JSON.stringify(saved, null, 2));
-    expect(setConnected(file, command, withHooks)).toBe(true);
-    const text = readFileSync(file, 'utf8');
-    expect(JSON.parse(text).hooks.StopFailure).toHaveLength(1);
-    const before = statSync(file).mtimeMs;
-    expect(setConnected(file, command, withHooks)).toBe(true);
-    expect(statSync(file).mtimeMs).toBe(before);
-    expect(readFileSync(file, 'utf8')).toBe(text);
-  });
-
-  it('takes out only its own hooks', () => {
-    expect(setConnected(file, command, withHooks, true)).toBe(true);
-    const saved = JSON.parse(readFileSync(file, 'utf8'));
-    expect(saved).toEqual({
-      model: 'opus',
-      hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] },
+    expect(saved.hooks.Stop[0]).toEqual(otherHook);
+    expect(saved.hooks.Stop[1].hooks[0]).toMatchObject({
+      command: 'node',
+      args: [runnerPath(place.glimoDir)],
     });
+    // The key stays beside the runner, never in Claude Code's settings.
+    expect(settingsText(place)).not.toContain('gk_local');
+    expect(isConnected(settingsText(place), place.glimoDir, 'vlocal')).toBe(true);
+    expect(isConnected(settingsText(place), place.glimoDir, 'vother')).toBe(false);
+  });
+
+  it('writes nothing on a start where nothing changed, and follows a new port', () => {
+    const before = statSync(place.settingsFile).mtimeMs;
+    const text = settingsText(place);
+    expect(setConnected(place, hooks)).toBe(true);
+    expect(statSync(place.settingsFile).mtimeMs).toBe(before);
+    expect(settingsText(place)).toBe(text);
+
+    setConnected({ ...place, vitrina: { ...place.vitrina, url: 'http://127.0.0.1:47830' } }, hooks);
+    expect(read(join(place.glimoDir, 'hook.json')).url).toBe('http://127.0.0.1:47830');
+  });
+
+  it('without Node.js, Claude Code starts the app to run it', () => {
+    setConnected({ ...place, launcher: ['C:\\Glimo\\Glimo.exe', '--glimo-hook'] }, hooks);
+    const saved = read(place.settingsFile);
+    expect(saved.hooks.Stop).toHaveLength(2);
+    expect(saved.hooks.Stop[1].hooks[0]).toMatchObject({
+      command: 'C:\\Glimo\\Glimo.exe',
+      args: ['--glimo-hook', runnerPath(place.glimoDir)],
+    });
+    setConnected(place, hooks);
+  });
+
+  it('takes out only what is its own', () => {
+    expect(setConnected(place, hooks, true)).toBe(true);
+    expect(read(place.settingsFile)).toEqual({ model: 'opus', hooks: { Stop: [otherHook] } });
+    expect(existsSync(runnerPath(place.glimoDir))).toBe(false);
+    expect(existsSync(join(place.glimoDir, 'hook.json'))).toBe(false);
+  });
+
+  it('never takes away a runner the CLI installed for another vitrina', () => {
+    const mine = sandbox();
+    setConnected({ ...mine, vitrina: { ...mine.vitrina, id: 'vcloud' } }, hooks);
+    expect(setConnected(mine, hooks, true)).toBe(true);
+    expect(existsSync(runnerPath(mine.glimoDir))).toBe(true);
+    expect(read(mine.settingsFile).hooks.Stop).toHaveLength(1);
   });
 
   it('never overwrites a settings file it cannot read', () => {
-    writeFileSync(file, '{ broken');
-    expect(setConnected(file, command, withHooks)).toBe(false);
-    expect(readFileSync(file, 'utf8')).toBe('{ broken');
+    const broken = sandbox();
+    mkdirSync(join(broken.settingsFile, '..'), { recursive: true });
+    writeFileSync(broken.settingsFile, '{ broken');
+    expect(setConnected(broken, hooks)).toBe(false);
+    expect(readFileSync(broken.settingsFile, 'utf8')).toBe('{ broken');
+    expect(existsSync(broken.glimoDir)).toBe(false);
   });
 
-  it('creates the file when Claude Code has none yet', () => {
-    const fresh = join(mkdtempSync(join(tmpdir(), 'glimo-claude-')), 'nested', 'settings.json');
-    expect(setConnected(fresh, command, withHooks)).toBe(true);
-    expect(isConnected(readFileSync(fresh, 'utf8'), place.hookFile)).toBe(true);
+  it('creates the settings when Claude Code has none yet', () => {
+    const fresh = sandbox();
+    expect(setConnected(fresh, hooks)).toBe(true);
+    expect(isConnected(settingsText(fresh), fresh.glimoDir, 'vlocal')).toBe(true);
+  });
+});
+
+describe('the hook of the first betas', () => {
+  it('is replaced by the runner, so nothing is said twice', () => {
+    const place = sandbox();
+    const old = {
+      hooks: [
+        {
+          type: 'command',
+          command:
+            'node "C:\\Users\\me\\AppData\\Local\\Programs\\@glimodesktop\\resources\\hook\\hook.mjs" hook "C:\\Users\\me\\local.json" --locale es --read-questions',
+          timeout: 5,
+        },
+      ],
+    };
+    mkdirSync(join(place.settingsFile, '..'), { recursive: true });
+    writeFileSync(
+      place.settingsFile,
+      JSON.stringify({ hooks: { Stop: [old], PreCompact: [old], SessionEnd: [old] } }),
+    );
+    expect(hasLegacy(place.settingsFile, hooks)).toBe(true);
+    setConnected(place, hooks);
+    expect(hasLegacy(place.settingsFile, hooks)).toBe(false);
+    const saved = read(place.settingsFile);
+    expect(settingsText(place)).not.toContain('@glimodesktop');
+    expect(saved.hooks.PreCompact).toBeUndefined();
+    expect(saved.hooks.Stop).toHaveLength(1);
+    expect(isConnected(settingsText(place), place.glimoDir, 'vlocal')).toBe(true);
   });
 });

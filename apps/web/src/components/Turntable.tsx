@@ -1,0 +1,175 @@
+// The turntable: the characters stand on a round stage that turns, the chosen one in front.
+// Turning is a real choice (the app switches the character on your screen), so it moves
+// only when you ask: a tap on a character or an arrow, the arrow keys, or a swipe.
+// Positions come from one continuous angle, so going round never jumps: the one at the
+// back slides to the other side instead of teleporting. Transitions, not keyframes, so a
+// quick second turn picks up from wherever the first one is.
+
+import { AVATARS, type Avatar, Glim } from '@glimo/glim';
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
+import { useCopy, useLocale } from '../lib/i18n';
+
+const STEP = 360 / AVATARS.length;
+/** A swipe this long, or this fast (px per ms), turns the stage one step. */
+const SWIPE_PX = 36;
+const SWIPE_SPEED = 0.35;
+
+/** Where a character stands for an angle (0 is in front): across, up, size and how lit. */
+export function placeAt(angle: number): { x: number; y: number; scale: number; light: number } {
+  const radians = (angle * Math.PI) / 180;
+  const depth = Math.cos(radians); // 1 in front, -1 at the back
+  const near = (depth + 1) / 2;
+  return {
+    x: Math.round(Math.sin(radians) * 112) || 0,
+    y: Math.round(16 - (1 - near) * 50),
+    scale: Math.round((0.5 + 0.5 * near) * 1000) / 1000,
+    light: Math.round((0.35 + 0.65 * near) * 100) / 100,
+  };
+}
+
+/** The turn that brings `target` to the front by the shortest way from `turn`. */
+export function turnToward(turn: number, target: number): number {
+  const count = AVATARS.length;
+  const current = ((turn % count) + count) % count;
+  let delta = target - current;
+  if (delta > count / 2) delta -= count;
+  if (delta < -count / 2) delta += count;
+  return turn + delta;
+}
+
+export function Turntable({
+  value,
+  scale,
+  onChange,
+}: {
+  value: Avatar;
+  /** The size picked for the screen: the one in front shows it, a little. */
+  scale: number;
+  onChange: (avatar: Avatar) => void;
+}) {
+  const copy = useCopy();
+  const locale = useLocale();
+  const [turn, setTurn] = useState(() => Math.max(0, AVATARS.indexOf(value)));
+  const swipe = useRef<{ x: number; at: number; id: number } | null>(null);
+  const count = AVATARS.length;
+  const front = (((turn % count) + count) % count) as number;
+  const chosen = AVATARS[front] ?? 'glim';
+
+  const go = (next: number) => {
+    setTurn(next);
+    const avatar = AVATARS[((next % count) + count) % count];
+    if (avatar) onChange(avatar);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowRight') go(turn + 1);
+    else if (event.key === 'ArrowLeft') go(turn - 1);
+    else return;
+    event.preventDefault();
+  };
+
+  // Swipe to turn: the first finger only, decided on release by distance or speed.
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (swipe.current || event.button !== 0) return;
+    swipe.current = { x: event.clientX, at: event.timeStamp, id: event.pointerId };
+  };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const start = swipe.current;
+    if (!start || start.id !== event.pointerId) return;
+    swipe.current = null;
+    const dx = event.clientX - start.x;
+    const speed = Math.abs(dx) / Math.max(1, event.timeStamp - start.at);
+    if (Math.abs(dx) >= SWIPE_PX || (Math.abs(dx) > 8 && speed > SWIPE_SPEED)) {
+      go(dx < 0 ? turn + 1 : turn - 1);
+    }
+  };
+
+  // The one in front grows a little with the size picked, so the choice shows here too.
+  const sizeHint = 0.82 + (scale - 0.75) * 0.32;
+
+  return (
+    <div className="turntable glim-on-dark">
+      <div
+        className="turntable__stage"
+        role="group"
+        aria-roledescription={copy.desk.turntable}
+        aria-label={copy.desk.character}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
+      >
+        <div
+          className="turntable__disc"
+          aria-hidden="true"
+          style={{ transform: `scale(1, 0.3) rotate(${-turn * STEP}deg)` }}
+        >
+          <span className="turntable__rim" />
+        </div>
+        {AVATARS.map((avatar, index) => {
+          const place = placeAt((index - turn) * STEP);
+          const inFront = avatar === chosen;
+          const grow = inFront ? place.scale * sizeHint : place.scale;
+          return (
+            <button
+              key={avatar}
+              type="button"
+              className="turntable__seat"
+              aria-pressed={inFront}
+              aria-label={copy.float.avatars[avatar]}
+              tabIndex={inFront ? 0 : -1}
+              onClick={() => (inFront ? undefined : go(turnToward(turn, index)))}
+              style={{
+                transform: `translate(${place.x}px, ${place.y}px) scale(${grow})`,
+                opacity: place.light,
+                zIndex: Math.round(place.scale * 100),
+              }}
+            >
+              <Glim
+                state="idle"
+                avatar={avatar}
+                size={120}
+                seed={avatar}
+                locale={locale}
+                alive={inFront}
+                alt=""
+              />
+            </button>
+          );
+        })}
+      </div>
+      <div className="turntable__caption">
+        <button
+          type="button"
+          className="turntable__arrow"
+          aria-label={copy.desk.previous}
+          onClick={() => go(turn - 1)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14.5 6L8.5 12L14.5 18" />
+          </svg>
+        </button>
+        <p className="turntable__name" aria-live="polite">
+          <span key={chosen} className="turntable__name-word">
+            {copy.float.avatars[chosen]}
+          </span>
+          <span key={`${chosen}-about`} className="turntable__about">
+            {copy.desk.about[chosen]}
+          </span>
+        </p>
+        <button
+          type="button"
+          className="turntable__arrow"
+          aria-label={copy.desk.next}
+          onClick={() => go(turn + 1)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.5 6L15.5 12L9.5 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}

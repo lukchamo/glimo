@@ -5,17 +5,12 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildStatus,
-  claudeHookStatus,
   cleanAsk,
-  lastQuestion,
   loadConfig,
   main,
   parseAction,
   parseArgs,
-  safeQuestion,
   VERSION,
-  withAsk,
-  withClaudeHooks,
 } from '../bin/glimo.mjs';
 
 describe('arguments', () => {
@@ -188,155 +183,9 @@ describe('against a server', () => {
   });
 });
 
-describe('Claude Code hooks', () => {
-  it('turns each moment into a status, with the tool kind and never the content', () => {
-    const prompt = claudeHookStatus({
-      hook_event_name: 'UserPromptSubmit',
-      prompt: 'my secret plan',
-    });
-    expect(prompt).toEqual({
-      agent: { id: 'claude-code', name: 'Claude Code' },
-      state: 'thinking',
-      say: 'Thinking about what you asked',
-    });
-    expect(JSON.stringify(prompt)).not.toContain('secret');
-
-    const edit = claudeHookStatus({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'Edit',
-      tool_input: { file_path: '/home/me/secret.ts' },
-    });
-    expect(edit).toMatchObject({ state: 'working', tools: ['code-editor'] });
-    expect(JSON.stringify(edit)).not.toContain('secret');
-
-    expect(
-      claudeHookStatus({ hook_event_name: 'PreToolUse', tool_name: 'WebSearch' }),
-    ).toMatchObject({ state: 'working', tools: ['web-search'] });
-    expect(
-      claudeHookStatus({ hook_event_name: 'PreToolUse', tool_name: 'mcp__gmail__send_email' }),
-    ).toMatchObject({ tools: ['gmail'] });
-    expect(
-      claudeHookStatus({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion' }),
-    ).toMatchObject({ state: 'waiting' });
-    expect(claudeHookStatus({ hook_event_name: 'Notification', message: 'x' })).toMatchObject({
-      state: 'waiting',
-    });
-    expect(claudeHookStatus({ hook_event_name: 'Stop' })).toMatchObject({ state: 'done' });
-    expect(claudeHookStatus({ hook_event_name: 'PostToolUse' })).toBeNull();
-    expect(claudeHookStatus(null)).toBeNull();
-  });
-
-  it('shows running out of usage as an empty battery, and compacting as work', () => {
-    const limit = claudeHookStatus(
-      { hook_event_name: 'StopFailure', error: 'rate_limit', error_details: '429' },
-      { locale: 'es' },
-    );
-    expect(limit).toMatchObject({ state: 'tired' });
-    expect(limit.say).toContain('Vuelvo cuando se reinicie tu límite');
-    expect(JSON.stringify(limit)).not.toContain('429');
-    expect(
-      claudeHookStatus({ hook_event_name: 'StopFailure', error: 'server_error' }),
-    ).toMatchObject({ state: 'blocked' });
-    const notify = (notification_type) =>
-      claudeHookStatus({ hook_event_name: 'Notification', notification_type, message: 'x' });
-    expect(notify('quota_auto_resume_disabled')).toMatchObject({ state: 'tired' });
-    expect(notify('quota_auto_resume_fired')).toMatchObject({ state: 'working' });
-    expect(notify('quota_auto_resume_stale')).toMatchObject({ state: 'waiting' });
-    expect(claudeHookStatus({ hook_event_name: 'PreCompact' })).toMatchObject({ state: 'working' });
-    const hooks = withClaudeHooks({}, 'glimo hook').hooks;
-    expect(hooks.StopFailure).toHaveLength(1);
-  });
-
-  it('speaks Spanish and takes another agent id', () => {
-    expect(
-      claudeHookStatus({ hook_event_name: 'Stop' }, { agent: 'mi-claude', locale: 'es' }),
-    ).toMatchObject({ agent: { id: 'mi-claude' }, say: 'Terminé, te toca' });
-  });
-
-  it('adds its hooks once, keeps the others, and takes only its own out', () => {
-    const mine = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo hi' }] };
-    const settings = { model: 'x', hooks: { PreToolUse: [mine] } };
-    const once = withClaudeHooks(settings, 'node "/x/glimo.mjs" hook');
-    const twice = withClaudeHooks(once, 'node "/x/glimo.mjs" hook');
-    expect(twice).toEqual(once);
-    expect(once.model).toBe('x');
-    expect(once.hooks.PreToolUse).toHaveLength(2);
-    expect(once.hooks.PreToolUse[0]).toBe(mine);
-    expect(once.hooks.Stop[0].hooks[0].command).toBe('node "/x/glimo.mjs" hook');
-
-    const removed = withClaudeHooks(once, '', { remove: true });
-    expect(removed).toEqual({ model: 'x', hooks: { PreToolUse: [mine] } });
-    expect(withClaudeHooks({}, '', { remove: true })).toEqual({});
-  });
-});
-
 describe('glimo ask', () => {
-  const stop = { hook_event_name: 'Stop', session_id: 's' };
-
-  it('the glim asks the question the AI left, in its own words', () => {
-    const done = claudeHookStatus(stop, { locale: 'es' });
-    expect(withAsk(done, stop, { say: '¿Hago el commit?' })).toMatchObject({
-      state: 'waiting',
-      say: '¿Hago el commit?',
-    });
-  });
-
-  it('without a question, or on any other event, nothing changes', () => {
-    const done = claudeHookStatus(stop, { locale: 'es' });
-    expect(withAsk(done, stop, null)).toBe(done);
-    const prompt = { hook_event_name: 'UserPromptSubmit' };
-    const thinking = claudeHookStatus(prompt);
-    expect(withAsk(thinking, prompt, { say: '¿Sigo?' })).toBe(thinking);
-  });
-
   it('keeps the question to one short line', () => {
     expect(cleanAsk('  ¿Hago\n el   commit? ')).toBe('¿Hago el commit?');
     expect(cleanAsk('a'.repeat(300))).toHaveLength(120);
-  });
-});
-
-describe('reading the closing question (--read-questions)', () => {
-  const line = (entry) => JSON.stringify(entry);
-  const said = (text) =>
-    line({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
-  const typed = (text) => line({ type: 'user', message: { content: text } });
-  const tool = line({
-    type: 'user',
-    message: { content: [{ type: 'tool_result', content: 'x' }] },
-  });
-
-  it('finds the question the last turn closes with', () => {
-    expect(lastQuestion([typed('hola'), said('Listo.\n\n¿Hago el commit?')])).toBe(
-      '¿Hago el commit?',
-    );
-    const boxed = line({
-      type: 'assistant',
-      message: { content: [{ type: 'tool_use', name: 'wrap_up', input: { ask: '¿Lo subo?' } }] },
-    });
-    expect(lastQuestion([typed('hola'), boxed, tool, said('Hecho.')])).toBe('¿Lo subo?');
-  });
-
-  it('ignores older turns, quoted questions and the inner work of helpers', () => {
-    expect(lastQuestion([said('¿Sigo?'), typed('sí'), said('Hecho.')])).toBeNull();
-    expect(lastQuestion([typed('x'), said('Te pregunté "¿Sigo?" antes.')])).toBeNull();
-    const helper = line({
-      type: 'assistant',
-      isSidechain: true,
-      message: { content: [{ type: 'text', text: '¿Yo?' }] },
-    });
-    expect(lastQuestion([typed('x'), said('Hecho.'), helper])).toBeNull();
-  });
-
-  it('never lets out anything that looks like code, a path, an address or a secret', () => {
-    expect(safeQuestion('¿Lo **subo** a tu fork?')).toBe('¿Lo subo a tu fork?');
-    for (const unsafe of [
-      '¿Borro /src/app/x.ts?',
-      '¿Uso la llave gk_abc?',
-      '¿Abro https://glimo.dev?',
-      '¿Cambio el token?',
-      `¿${'muy largo '.repeat(20)}?`,
-    ]) {
-      expect(safeQuestion(unsafe)).toBeNull();
-    }
   });
 });

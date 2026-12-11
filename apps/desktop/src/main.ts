@@ -11,7 +11,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   app,
@@ -26,22 +26,36 @@ import {
   shell,
   Tray,
 } from 'electron';
-import { findNode, hookCommand, isConnected, setConnected, type WithHooks } from './claude.js';
+import {
+  findNode,
+  type GlimoHooks,
+  hasLegacy,
+  isConnected,
+  type Place,
+  setConnected,
+} from './claude.js';
 import {
   AVATARS,
   type Avatar,
   floatUrl,
+  keepInside,
   parseSettings,
   projectVitrina,
+  SCALES,
+  type Scale,
   type Settings,
   type Vitrina,
+  windowSize,
 } from './config.js';
 import { type Local, newLocal, parseLocal, startLocal } from './local.js';
 import { frontApp, isAway, watchFront } from './presence.js';
 import { planStroll, STEP_MIN, STROLL_MS, strollAt } from './stroll.js';
 
 // Room for the character and, above it, the bubble with its news.
-const SIZE = { width: 220, height: 280 };
+/** The window around the character, at the size the person chose. */
+const sizeOf = (settings: Settings) => windowSize(settings.scale);
+/** How long Windows needs after showing a window before "always on top" holds. */
+const ON_TOP_DELAY_MS = 250;
 const MARGIN = 24;
 const RETRY_MS = 5000;
 /** Where the vitrina inside the app listens first (then the next nine ports). */
@@ -56,8 +70,11 @@ const COPY = {
     brokenSettingsDetail:
       'The file is not valid JSON, so I left it as it was. Fix it, then try again:',
     character: 'Character',
+    size: 'Size',
+    sizes: ['Small', 'Normal', 'Big', 'Very big'],
     avatars: { person: 'Person', glim: 'Glim', star: 'Star', lighthouse: 'Lighthouse' },
     onTop: 'Always on top',
+    glimo: 'Open Glimo',
     open: 'Open the vitrina',
     reset: 'Move back to the corner',
     quit: 'Quit Glimo',
@@ -73,8 +90,11 @@ const COPY = {
     brokenSettingsDetail:
       'El archivo no es JSON válido, así que lo dejé como estaba. Corrígelo y vuelve a intentarlo:',
     character: 'Personaje',
+    size: 'Tamaño',
+    sizes: ['Pequeño', 'Normal', 'Grande', 'Muy grande'],
     avatars: { person: 'Persona', glim: 'Glim', star: 'Estrella', lighthouse: 'Faro' },
     onTop: 'Siempre encima',
+    glimo: 'Abrir Glimo',
     open: 'Abrir la vitrina',
     reset: 'Volver a la esquina',
     quit: 'Salir de Glimo',
@@ -108,23 +128,45 @@ function saveSettings(settings: Settings): void {
 
 // ---------- the window ----------
 
-/** The saved spot if it is still on a screen; otherwise the bottom right corner. */
+/**
+ * The saved spot, kept whole on the screen it is on (a screen may have changed, or the
+ * character grown); with none saved, the bottom right corner.
+ */
 function placeFor(settings: Settings): { x: number; y: number } {
+  const size = sizeOf(settings);
   const saved = settings.position;
   if (saved) {
-    const area = screen.getDisplayMatching({ ...saved, ...SIZE }).workArea;
-    const inside =
-      saved.x >= area.x &&
-      saved.y >= area.y &&
-      saved.x + SIZE.width <= area.x + area.width &&
-      saved.y + SIZE.height <= area.y + area.height;
-    if (inside) return saved;
+    const area = screen.getDisplayMatching({ ...saved, ...size }).workArea;
+    return keepInside(saved, size, area);
   }
   const area = screen.getPrimaryDisplay().workArea;
   return {
-    x: area.x + area.width - SIZE.width - MARGIN,
-    y: area.y + area.height - SIZE.height - MARGIN,
+    x: area.x + area.width - size.width - MARGIN,
+    y: area.y + area.height - size.height - MARGIN,
   };
+}
+
+/** The person picked another size: apply it and remember it, with where it ended up. */
+function resize(win: BrowserWindow, settings: Settings, scale: Scale): void {
+  settings.scale = scale;
+  applyScale(win, settings);
+  if (settings.position) {
+    const [x = 0, y = 0] = win.getPosition();
+    settings.position = { x, y };
+  }
+  saveSettings(settings);
+}
+
+/** Grows or shrinks the character: the window, and the page inside it by the same amount. */
+function applyScale(win: BrowserWindow, settings: Settings): void {
+  const [x = 0, y = 0] = win.getPosition();
+  const size = sizeOf(settings);
+  // Grow from the feet: the bottom right stays where it was, then all of it on the screen.
+  const [width = size.width, height = size.height] = win.getSize();
+  const area = screen.getDisplayMatching(win.getBounds()).workArea;
+  const at = keepInside({ x: x + width - size.width, y: y + height - size.height }, size, area);
+  win.setBounds({ ...at, ...size });
+  win.webContents.setZoomFactor(settings.scale);
 }
 
 /**
@@ -137,7 +179,7 @@ function createWindow(
   onReach: (reached: boolean) => void,
 ): BrowserWindow {
   const win = new BrowserWindow({
-    ...SIZE,
+    ...sizeOf(settings),
     ...placeFor(settings),
     frame: false,
     transparent: true,
@@ -147,7 +189,6 @@ function createWindow(
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    alwaysOnTop: settings.onTop,
     title: 'Glimo',
     show: false,
     webPreferences: {
@@ -159,7 +200,16 @@ function createWindow(
       devTools: !app.isPackaged,
     },
   });
-  win.setAlwaysOnTop(settings.onTop, 'floating');
+  // On top of everything, set a moment after the window is up: on Windows, a window made
+  // "always on top" before or right as showInactive() runs comes up as an ordinary one, and
+  // the first click on another window hides the character behind it. Setting it again to
+  // the same value does nothing, so it goes off and on.
+  const keepOnTop = () => {
+    if (win.isDestroyed()) return;
+    win.setAlwaysOnTop(false);
+    if (settings.onTop) win.setAlwaysOnTop(true, 'floating');
+  };
+  win.on('show', () => setTimeout(keepOnTop, ON_TOP_DELAY_MS));
 
   const origin = new URL(vitrina.url).origin;
   const load = () => void win.loadURL(floatUrl(vitrina, settings.avatar)).catch(() => {});
@@ -181,7 +231,10 @@ function createWindow(
     clearTimeout(retry);
     retry = setTimeout(load, RETRY_MS);
   });
-  win.webContents.on('did-finish-load', () => onReach(true));
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(settings.scale);
+    onReach(true);
+  });
   win.webContents.on('render-process-gone', () => load());
   win.once('ready-to-show', () => win.showInactive());
   win.on('closed', () => {
@@ -204,9 +257,17 @@ function createWindow(
     } else if (step === 'move' && grab) {
       const now = screen.getCursorScreenPoint();
       const [x = 0, y = 0] = grab.window;
-      win.setPosition(x + now.x - grab.cursor.x, y + now.y - grab.cursor.y);
+      // Never past the edge of the screen the cursor is on: it cannot get lost.
+      const area = screen.getDisplayNearestPoint(now).workArea;
+      const to = keepInside(
+        { x: x + now.x - grab.cursor.x, y: y + now.y - grab.cursor.y },
+        sizeOf(settings),
+        area,
+      );
+      win.setPosition(to.x, to.y);
     } else if (step === 'end' && grab) {
       grab = null;
+      keepOnTop();
       const [x = 0, y = 0] = win.getPosition();
       settings.position = { x, y };
       saveSettings(settings);
@@ -251,7 +312,7 @@ function createWindow(
       home: placeFor(settings).x,
       left: area.x,
       right: area.x + area.width,
-      width: SIZE.width,
+      width: sizeOf(settings).width,
     });
     if (Math.abs(dx) < STEP_MIN / 2) return 0;
     const start = Date.now();
@@ -279,7 +340,10 @@ const shipped = (...parts: string[]) =>
     : join(import.meta.dirname, '..', ...parts);
 const webRoot = () =>
   app.isPackaged ? shipped('web') : join(import.meta.dirname, '..', '..', 'web', 'dist');
-const hookFile = () => shipped('hook', 'hook.mjs');
+/** The glimo runner and its installer, copied from packages/cli when the app is built. */
+const hookDir = () => shipped('hook');
+/** Where the runner lives once connected: the same place as "glimo hooks install --global". */
+const glimoDir = () => join(homedir(), '.glimo');
 const localFile = () => join(app.getPath('userData'), 'local.json');
 const claudeSettings = () =>
   join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'settings.json');
@@ -292,45 +356,52 @@ function readText(file: string): string | null {
   }
 }
 
+/** The vitrina inside the app, once started: where the runner reports. */
+let ownVitrina: Local | null = null;
+
 /** Starts the vitrina inside the app, with the same id and key as last time. */
 async function startOwnVitrina(): Promise<Vitrina> {
   const local: Local = parseLocal(readText(localFile())) ?? newLocal(LOCAL_PORT);
   const { port } = await startLocal(local, webRoot());
   local.port = port;
-  // The hooks read this file each time, so they always find the app's current port.
   writeFileSync(localFile(), JSON.stringify(local));
+  ownVitrina = local;
   return { url: `http://127.0.0.1:${port}`, id: local.id };
 }
 
-const claudeConnected = () => isConnected(readText(claudeSettings()), hookFile());
+const claudeConnected = () =>
+  ownVitrina !== null && isConnected(readText(claudeSettings()), glimoDir(), ownVitrina.id);
 
-/**
- * The CLI's own way of adding and removing its hooks, so the app does exactly what
- * "glimo connect claude" does. The CLI checks argv[1] when it loads to know whether it was
- * started directly; the app's own arguments must not confuse it.
- */
-async function cliHooks(): Promise<WithHooks> {
-  const argv = process.argv;
-  process.argv = [argv[0] ?? process.execPath];
+/** The hook of the first betas, which the runner replaces. */
+async function legacyConnected(): Promise<boolean> {
   try {
-    const cli = pathToFileURL(join(dirname(hookFile()), 'glimo.mjs')).href;
-    return ((await import(cli)) as { withClaudeHooks: WithHooks }).withClaudeHooks;
-  } finally {
-    process.argv = argv;
+    return hasLegacy(claudeSettings(), await cliHooks());
+  } catch {
+    return false;
   }
+}
+
+/** The CLI's own way of adding and removing its hooks, so the app does what "glimo hooks" does. */
+async function cliHooks(): Promise<GlimoHooks> {
+  return (await import(pathToFileURL(join(hookDir(), 'hooks.mjs')).href)) as GlimoHooks;
 }
 
 /** Adds (or takes out) the hooks in Claude Code's personal settings. False if it could not. */
 async function connectClaude(remove = false, { quiet = false } = {}): Promise<boolean> {
-  const command = hookCommand({
-    node: await findNode(),
-    exe: process.execPath,
-    hookFile: hookFile(),
-    localFile: localFile(),
+  const own = ownVitrina;
+  if (!own) return false;
+  const node = await findNode();
+  const place: Place = {
+    // Without Node.js the app runs the runner itself (see --glimo-hook below).
+    launcher: node ? [node] : [process.execPath, '--glimo-hook'],
+    glimoDir: glimoDir(),
+    runnerSource: join(hookDir(), 'claude-hook.mjs'),
+    settingsFile: claudeSettings(),
+    vitrina: { url: `http://127.0.0.1:${own.port}`, id: own.id, key: own.key },
     locale: app.getLocale().toLowerCase().startsWith('es') ? 'es' : 'en',
-  });
+  };
   try {
-    if (setConnected(claudeSettings(), command, await cliHooks(), remove)) return true;
+    if (setConnected(place, await cliHooks(), remove)) return true;
   } catch {
     // The file could not be written (or the CLI not loaded): the caller says it failed.
     return false;
@@ -389,6 +460,103 @@ function welcome(settings: Settings, onChange: () => void): void {
   void win.loadFile(asset('setup.html'));
 }
 
+// ---------- the Glimo window: the character, the connected AIs and the room ----------
+
+/** Another character on the screen. */
+function pickAvatar(
+  win: BrowserWindow,
+  vitrina: Vitrina,
+  settings: Settings,
+  avatar: Avatar,
+): void {
+  settings.avatar = avatar;
+  saveSettings(settings);
+  // A page that is up swaps the character in place; reloading would flash a white page.
+  if (win.webContents.isLoading() || win.webContents.getURL() === '') {
+    void win.loadURL(floatUrl(vitrina, avatar)).catch(() => {});
+  } else {
+    win.webContents.send('glimo:avatar', avatar);
+  }
+}
+
+/** Held while open, so a second "open" brings it to the front instead of a second window. */
+let desk: BrowserWindow | null = null;
+
+/**
+ * The window of the app itself: pick the character and its size, see every connected AI and
+ * the room where they are together. It is the vitrina's ?app page; what it picks comes
+ * back through app.cts, and only the values on offer are taken.
+ */
+function openDesk(
+  float: BrowserWindow,
+  vitrina: Vitrina,
+  settings: Settings,
+  onChange: () => void,
+): void {
+  if (desk && !desk.isDestroyed()) {
+    if (desk.isMinimized()) desk.restore();
+    desk.show();
+    desk.focus();
+    return;
+  }
+  const win = new BrowserWindow({
+    width: 460,
+    height: 760,
+    minWidth: 360,
+    minHeight: 480,
+    title: copy().welcome,
+    icon: asset('icon.png'),
+    autoHideMenuBar: true,
+    backgroundColor: '#f3f4fb',
+    show: false,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      preload: join(import.meta.dirname, 'app.cjs'),
+      devTools: !app.isPackaged,
+    },
+  });
+  desk = win;
+  win.setMenu(null);
+  const origin = new URL(vitrina.url).origin;
+  win.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin !== origin) event.preventDefault();
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.session.setPermissionRequestHandler((_contents, _permission, done) =>
+    done(false),
+  );
+
+  const mine = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
+    event.sender === win.webContents;
+  ipcMain.handle('glimo:app-get', (event) =>
+    mine(event) ? { avatar: settings.avatar, scale: settings.scale } : null,
+  );
+  const onSet = (event: Electron.IpcMainEvent, choice: unknown) => {
+    if (!mine(event) || !choice || typeof choice !== 'object') return;
+    const { avatar, scale } = choice as { avatar?: unknown; scale?: unknown };
+    const pickedAvatar = AVATARS.find((one) => one === avatar);
+    if (pickedAvatar && pickedAvatar !== settings.avatar) {
+      pickAvatar(float, vitrina, settings, pickedAvatar);
+    }
+    const pickedScale = SCALES.find((one) => one === scale);
+    if (pickedScale && pickedScale !== settings.scale) resize(float, settings, pickedScale);
+    onChange();
+  };
+  ipcMain.on('glimo:app-set', onSet);
+  win.on('closed', () => {
+    ipcMain.removeHandler('glimo:app-get');
+    ipcMain.off('glimo:app-set', onSet);
+    desk = null;
+  });
+  win.once('ready-to-show', () => win.show());
+  const page = new URL(`/v/${vitrina.id}`, vitrina.url);
+  page.searchParams.set('app', '');
+  void win.loadURL(page.toString()).catch(() => {});
+}
+
 // ---------- the tray: everything that is not the character ----------
 
 function trayMenu(
@@ -401,12 +569,6 @@ function trayMenu(
   const text = copy();
   const refresh = () => tray.setContextMenu(trayMenu(win, vitrina, settings, tray, own));
 
-  const pick = (avatar: Avatar) => {
-    settings.avatar = avatar;
-    saveSettings(settings);
-    void win.loadURL(floatUrl(vitrina, avatar)).catch(() => {});
-  };
-
   const items: MenuItemConstructorOptions[] = [
     {
       label: text.character,
@@ -414,7 +576,16 @@ function trayMenu(
         label: text.avatars[avatar],
         type: 'radio',
         checked: settings.avatar === avatar,
-        click: () => pick(avatar),
+        click: () => pickAvatar(win, vitrina, settings, avatar),
+      })),
+    },
+    {
+      label: text.size,
+      submenu: SCALES.map((scale, index) => ({
+        label: text.sizes[index],
+        type: 'radio' as const,
+        checked: settings.scale === scale,
+        click: () => resize(win, settings, scale),
       })),
     },
     {
@@ -438,6 +609,7 @@ function trayMenu(
       },
     },
     { type: 'separator' },
+    { label: text.glimo, click: () => openDesk(win, vitrina, settings, refresh) },
     { label: text.open, click: () => void shell.openExternal(`${vitrina.url}/v/${vitrina.id}`) },
     // Only for the vitrina inside the app: a project's vitrina is connected by its CLI.
     ...(own
@@ -467,9 +639,9 @@ let tray: Tray | null = null;
 const hookAt = process.argv.indexOf('--glimo-hook');
 if (hookAt !== -1) {
   // Claude Code runs the app this way when the computer has no Node.js: one hook event
-  // (on stdin), handed to the same hook script, and out. No window, no tray.
+  // (on stdin), handed to the glimo runner, and out. No window, no tray.
   // A windowed app cannot read stdin itself, so it starts itself again as plain Node.js
-  // (ELECTRON_RUN_AS_NODE) with the same stdin, and that runs the hook script.
+  // (ELECTRON_RUN_AS_NODE) with the same stdin, and that runs the runner.
   // No screen work here: no graphics card, and its own scratch folder so it never touches
   // the files of the Glimo that is already on the screen.
   app.disableHardwareAcceleration();
@@ -513,10 +685,22 @@ if (hookAt !== -1) {
       tray?.setContextMenu(trayMenu(win, vitrina, settings, tray as Tray, own));
     refreshTray();
     if (own && !settings.welcomed && !claudeConnected()) welcome(settings, refreshTray);
-    // Already connected: bring the hooks up to date, in case this version listens to more
-    // moments (it writes only when something changed, and never a file it cannot read).
-    else if (own && claudeConnected()) void connectClaude(false, { quiet: true });
-    tray.on('click', () => win.showInactive());
+    else {
+      // Already connected, or still on the hook of the first betas: bring everything up to
+      // date (the runner, its moments, the vitrina's port). It writes only what changed,
+      // and never a file it cannot read.
+      if (own && (claudeConnected() || (await legacyConnected()))) {
+        void connectClaude(false, { quiet: true });
+      }
+      // Opening Glimo opens its window: the character, who is connected, the room.
+      openDesk(win, vitrina, settings, refreshTray);
+    }
+    // The tray always brings the character back to the front, and opens the Glimo window.
+    tray.on('click', () => {
+      win.showInactive();
+      win.moveTop();
+      openDesk(win, vitrina, settings, refreshTray);
+    });
     // The first load may have failed before the tray existed.
     if (offline) {
       tray.setToolTip(copy().offline);
@@ -525,6 +709,7 @@ if (hookAt !== -1) {
 
     app.on('second-instance', () => {
       win.showInactive();
+      openDesk(win, vitrina, settings, refreshTray);
       if (offline) warn();
     });
   });

@@ -296,11 +296,10 @@ export function startLocal(
     if (url.pathname === base && request.method === 'GET') {
       return json(response, 200, { id: local.id, seq, agents: [...agents.values()] });
     }
+    const allowed = () =>
+      sameKey((request.headers.authorization ?? '').replace(/^Bearer /, ''), local.key);
     if (url.pathname === `${base}/status` && request.method === 'POST') {
-      const auth = request.headers.authorization ?? '';
-      if (!sameKey(auth.replace(/^Bearer /, ''), local.key)) {
-        return json(response, 401, { error: { message: 'Wrong key.' } });
-      }
+      if (!allowed()) return json(response, 401, { error: { message: 'Wrong key.' } });
       const raw = await readBody(request);
       let parsed: unknown = null;
       try {
@@ -316,6 +315,16 @@ export function startLocal(
       agents.set(status.agent.id, status);
       seq += 1;
       broadcast({ t: 'upsert', seq, agent: status });
+      return json(response, 200, { ok: true, seq });
+    }
+    // A Claude Code session ended: its glim leaves, as on the hosted vitrina.
+    const leaving = url.pathname.startsWith(`${base}/agents/`) && request.method === 'DELETE';
+    if (leaving) {
+      if (!allowed()) return json(response, 401, { error: { message: 'Wrong key.' } });
+      const id = decodeURIComponent(url.pathname.slice(`${base}/agents/`.length));
+      if (!agents.delete(id)) return json(response, 404, { error: { message: 'Unknown agent.' } });
+      seq += 1;
+      broadcast({ t: 'remove', seq, id });
       return json(response, 200, { ok: true, seq });
     }
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/mcp/')) {

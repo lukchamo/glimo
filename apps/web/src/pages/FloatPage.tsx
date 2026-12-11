@@ -4,7 +4,7 @@
 
 import { AVATARS, type Avatar } from '@glimo/glim';
 import { sortByUrgency } from '@glimo/spec';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { FloatStage } from '../components/FloatStage';
 import { useLiveVitrina } from '../lib/useLiveVitrina';
 
@@ -21,7 +21,20 @@ export default function FloatPage({ path }: { path: string }) {
   const id = ID_PATTERN.test(candidate) ? candidate : null;
   const { agents } = useLiveVitrina(id);
   const agent = sortByUrgency(agents)[0];
-  const avatar = avatarFrom(location.search);
+  const [avatar, setAvatar] = useState<Avatar>(() => avatarFrom(location.search));
+
+  // The app swaps the character without reloading the page; the address keeps up, so a
+  // reload later shows the same one.
+  useEffect(() => {
+    return window.glimoDesktop?.onAvatar?.((asked) => {
+      const next = AVATARS.find((one) => one === asked);
+      if (!next) return;
+      setAvatar(next);
+      const address = new URL(location.href);
+      address.searchParams.set('avatar', next);
+      history.replaceState(null, '', address);
+    });
+  }, []);
 
   // The page itself is see-through: only the character shows on the desktop.
   useEffect(() => {

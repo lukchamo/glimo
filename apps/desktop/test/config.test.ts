@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   floatUrl,
+  keepInside,
   parseSettings,
   projectVitrina,
   readVitrina,
+  windowSize,
 } from '../src/config.js';
 
 const ID = 'vabcdefghjkmnpqrstvwxyz01';
@@ -69,6 +71,26 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify({ avatar: 'dragon', position: { x: 'a' } }))).toEqual(
       DEFAULT_SETTINGS,
     );
+  });
+});
+
+describe('size and screen edges', () => {
+  it('keeps only the sizes on offer', () => {
+    expect(parseSettings(JSON.stringify({ scale: 1.5 })).scale).toBe(1.5);
+    expect(parseSettings(JSON.stringify({ scale: 9 })).scale).toBe(1);
+    expect(windowSize(1)).toEqual({ width: 220, height: 280 });
+    expect(windowSize(0.75)).toEqual({ width: 165, height: 210 });
+  });
+
+  it('never lets the window leave the screen, on any side', () => {
+    const area = { x: 0, y: 0, width: 1920, height: 1040 };
+    const size = { width: 220, height: 280 };
+    expect(keepInside({ x: 500, y: 300 }, size, area)).toEqual({ x: 500, y: 300 });
+    expect(keepInside({ x: 1900, y: 1000 }, size, area)).toEqual({ x: 1700, y: 760 });
+    expect(keepInside({ x: -80, y: -30 }, size, area)).toEqual({ x: 0, y: 0 });
+    // A second screen to the left of the main one.
+    const left = { x: -1280, y: 0, width: 1280, height: 984 };
+    expect(keepInside({ x: -1300, y: 900 }, size, left)).toEqual({ x: -1280, y: 704 });
   });
 });
 

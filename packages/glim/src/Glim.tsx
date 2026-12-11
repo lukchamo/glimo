@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { life, motionPaused } from './life.js';
 import { PERSON_SHIRT, Person } from './person.js';
+import { Props } from './props.js';
 import type { Reaction } from './reactions.js';
 import { rhythmFor } from './seed.js';
 import { type GlimTask, showsTask } from './tasks.js';
@@ -87,6 +88,8 @@ export interface GlimProps {
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+/** Below this size a prop is a smudge: the eyes and the signal say it alone. */
+const PROPS_MIN = 48;
 const SWAP_MS = 240;
 const POP_MS = 700;
 const SPRING =
@@ -356,6 +359,9 @@ export function Glim({
             </span>
           )}
         </span>
+        {avatar !== 'person' && size >= PROPS_MIN && (
+          <Props state={shown} task={task && showsTask(shown) ? task : null} />
+        )}
         {showBadge && <Badge key={shown} state={shown} />}
       </span>
     </span>
@@ -414,6 +420,12 @@ function Lighthouse({ clip }: { clip: string }): ReactNode {
           <stop offset="1" stopColor="#ffcf4d" stopOpacity="0" />
         </radialGradient>
       </defs>
+      {/* Two beams, back to back, like a real lamp: the second one shows while it works. */}
+      <path
+        className="glim__beam glim__beam--back"
+        d="M50 23.5L0 14Q-4 23.5 0 33Z"
+        fill={`url(#${clip}-beam)`}
+      />
       <path
         className="glim__beam"
         d="M50 23.5L100 14Q104 23.5 100 33Z"
@@ -424,7 +436,9 @@ function Lighthouse({ clip }: { clip: string }): ReactNode {
         <rect className="glim__stripe" x="0" y="41.5" width="100" height="5.5" />
         <rect className="glim__stripe" x="0" y="80" width="100" height="6.5" />
       </g>
+      <path className="glim__door" d="M44.5 96V89.5Q44.5 84.5 50 84.5Q55.5 84.5 55.5 89.5V96Z" />
       <rect className="glim__glass" x="38" y="17" width="24" height="13.5" rx="2" />
+      <circle className="glim__halo" cx="50" cy="23.5" r="10" fill={`url(#${clip}-beam)`} />
       <circle className="glim__lamp" cx="50" cy="23.5" r="4.6" />
       <path className="glim__mullion" d="M44 17.5V30M56 17.5V30" />
       <path className="glim__roof" d="M35 18Q36 6.5 50 5Q64 6.5 65 18Z" />

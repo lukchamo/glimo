@@ -121,7 +121,7 @@ describe('event → status', () => {
         { hook_event_name: 'StopFailure', error: 'rate_limit' },
         'tired',
         'rate-limited',
-        'Hit a rate limit',
+        'Out of usage until the limit resets',
       ],
       [
         { hook_event_name: 'StopFailure', error: 'authentication_failed' },
@@ -137,7 +137,9 @@ describe('event → status', () => {
       ],
     ];
     for (const [input, state, reason, say] of cases) {
-      expect(statusFor({ ...base, ...input }), JSON.stringify(input)).toEqual({
+      // The tool's kind ("terminal") rides along for the glim's gestures: see runner.test.mjs.
+      const { tools: _, ...status } = statusFor({ ...base, ...input }) ?? {};
+      expect(status, JSON.stringify(input)).toEqual({
         state,
         reason,
         say,
@@ -553,7 +555,8 @@ describe('glimo hooks', () => {
     expect(settings.hooks.PreToolUse[0].hooks[0]).toEqual({
       type: 'command',
       command: 'node',
-      args: [runner],
+      // The runner is written with forward slashes on every platform.
+      args: [runner.replace(/\\/g, '/')],
       async: true,
     });
     // The settings never hold the key: it stays in .glimo/, which git ignores.
@@ -714,7 +717,7 @@ describe('glimo hooks', () => {
     }
     expect(readFileSync(join(home, '.glimo', '.gitignore'), 'utf8')).toBe('*\n');
     expect(read(userSettings).theme).toBe('dark');
-    expect(read(userSettings).hooks.Stop[0].hooks[0].args).toEqual([runner]);
+    expect(read(userSettings).hooks.Stop[0].hooks[0].args).toEqual([runner.replace(/\\/g, '/')]);
     expect(readFileSync(userSettings, 'utf8')).not.toContain('gk_');
     expect(text).toContain('every project on this machine');
     expect(text).toContain('~/.claude/settings.json');
@@ -894,7 +897,12 @@ describe('the runner, end to end', () => {
     expect(wire).not.toContain('/etc/');
     // Nothing but what the Glimo Spec status needs.
     for (const status of mock.statuses()) {
-      expect(Object.keys(status).sort()).toEqual(['agent', 'reason', 'say', 'state']);
+      // tools: only the kind of tool, such as "terminal", for the glim's gestures.
+      expect(Object.keys(status).sort()).toEqual(
+        status.state === 'working'
+          ? ['agent', 'reason', 'say', 'state', 'tools']
+          : ['agent', 'reason', 'say', 'state'],
+      );
     }
   });
 
@@ -914,6 +922,7 @@ describe('the runner, end to end', () => {
         state: 'working',
         reason: 'working',
         say: 'Editing files · Edit: src/cart.ts',
+        tools: ['code-editor'],
       },
     ]);
   });
@@ -1158,6 +1167,7 @@ describe('the runner, end to end', () => {
         state: 'working',
         reason: 'working',
         say: 'Running a command',
+        tools: ['terminal'],
       });
       expect(JSON.stringify(mock.requests)).not.toContain(SECRET);
       expect(existsSync(join(stateDir(), 'approval.json'))).toBe(false);

@@ -16,5 +16,5 @@ playwright-report/
 .glimo/
 apps/desktop/release/
 apps/desktop/web/
-apps/desktop/hook/glimo.mjs
+apps/desktop/hook/
 .claude/settings.local.json

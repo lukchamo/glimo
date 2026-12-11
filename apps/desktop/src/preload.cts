@@ -18,6 +18,14 @@ contextBridge.exposeInMainWorld('glimoDesktop', {
     ipcRenderer.invoke('glimo:stroll').then((dx: unknown) => (typeof dx === 'number' ? dx : 0)),
   announce: (): Promise<boolean> =>
     ipcRenderer.invoke('glimo:announce').then((away: unknown) => away === true),
+  // Another character picked: the page swaps it in place, with no reload (no white flash).
+  onAvatar: (listener: (avatar: string) => void): (() => void) => {
+    const handler = (_event: unknown, avatar: unknown) => {
+      if (typeof avatar === 'string') listener(avatar);
+    };
+    ipcRenderer.on('glimo:avatar', handler);
+    return () => ipcRenderer.off('glimo:avatar', handler);
+  },
   onBack: (listener: () => void): (() => void) => {
     const handler = () => listener();
     ipcRenderer.on('glimo:back', handler);

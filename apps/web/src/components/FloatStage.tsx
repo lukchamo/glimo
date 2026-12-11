@@ -22,6 +22,8 @@ interface DesktopBridge {
   announce?(): Promise<boolean>;
   /** Called once when you come back to your AI while the character calls you. Returns an unsubscribe. */
   onBack?(listener: () => void): () => void;
+  /** Another character was picked in the app. Returns an unsubscribe. */
+  onAvatar?(listener: (avatar: string) => void): () => void;
   /** Take a little walk; the app answers how many pixels (negative is left), 0 to stay. */
   stroll?(): Promise<number>;
 }

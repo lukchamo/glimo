@@ -8,6 +8,45 @@ import { dirname, join, resolve } from 'node:path';
 export const AVATARS = ['person', 'glim', 'star', 'lighthouse'] as const;
 export type Avatar = (typeof AVATARS)[number];
 
+/** How big the person wants the character: a share of its usual size. */
+export const SCALES = [0.75, 1, 1.25, 1.5] as const;
+export type Scale = (typeof SCALES)[number];
+
+/** The window around the character at its usual size, see-through around it. */
+export const BASE_SIZE = { width: 220, height: 280 } as const;
+
+/** The window size for a scale. The page is zoomed by the same amount, so all of it grows. */
+export function windowSize(scale: Scale): { width: number; height: number } {
+  return {
+    width: Math.round(BASE_SIZE.width * scale),
+    height: Math.round(BASE_SIZE.height * scale),
+  };
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where a window of this size may be, so that all of it stays on the screen: inside the
+ * area (the screen without its taskbar). Dragging or walking can never take it out of sight.
+ */
+export function keepInside(
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+  area: Box,
+): { x: number; y: number } {
+  const clamp = (value: number, min: number, max: number) =>
+    Math.round(Math.min(Math.max(value, min), Math.max(min, max)));
+  return {
+    x: clamp(point.x, area.x, area.x + area.width - size.width),
+    y: clamp(point.y, area.y, area.y + area.height - size.height),
+  };
+}
+
 export interface Vitrina {
   /** Where the vitrina lives, without a trailing slash. */
   url: string;
@@ -23,6 +62,8 @@ export interface Settings {
   watch: string[];
   /** Whether the welcome (connect Claude Code, or not now) was already shown. */
   welcomed: boolean;
+  /** How big the character is. */
+  scale: Scale;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -31,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   position: null,
   watch: ['claude'],
   welcomed: false,
+  scale: 1,
 };
 
 const ID = /^v[0-9a-hjkmnp-tv-z]{24}$/;
@@ -116,6 +158,7 @@ export function parseSettings(text: string | null): Settings {
           ? (raw.watch as string[])
           : DEFAULT_SETTINGS.watch,
       welcomed: raw.welcomed === true,
+      scale: SCALES.find((scale) => scale === raw.scale) ?? DEFAULT_SETTINGS.scale,
     };
   } catch {
     return DEFAULT_SETTINGS;

@@ -646,7 +646,35 @@
 .glim__beam {
   transform-box: view-box;
   transform-origin: 50px 23.5px;
-  opacity: 0.8;
+  opacity: 0.6;
+}
+/* The back beam and the halo only while it works: a lit, turning lamp says "on duty". */
+.glim__beam--back,
+.glim__halo {
+  opacity: 0;
+}
+.glim__halo {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.glim[data-state="working"] .glim__beam {
+  opacity: 1;
+}
+.glim[data-state="working"] .glim__beam--back {
+  opacity: 0.7;
+}
+.glim[data-state="working"] .glim__halo {
+  opacity: 0.9;
+}
+.glim[data-state="working"] .glim__lamp {
+  fill: #fff3b0;
+}
+.glim[data-state="done"] .glim__halo {
+  opacity: 0.5;
+}
+.glim__door {
+  fill: color-mix(in srgb, var(--glim-body) 45%, #15173a);
+  opacity: 0.55;
 }
 .glim[data-state="thinking"] .glim__beam,
 .glim[data-state="tired"] .glim__beam {
@@ -670,6 +698,9 @@
 .glim[data-alive][data-avatar="lighthouse"][data-state="working"] .glim__beam {
   animation-duration: 2.6s;
 }
+.glim[data-alive][data-avatar="lighthouse"][data-state="working"] .glim__halo {
+  animation: glim-halo 1.3s ease-in-out infinite alternate;
+}
 .glim[data-alive][data-avatar="lighthouse"][data-state="done"] .glim__beam {
   animation-duration: 4.2s;
 }
@@ -677,6 +708,10 @@
   animation:
     glim-beam-sweep 12s ease-in-out var(--glim-breathe-delay) infinite,
     glim-beam-flicker 3.4s steps(1) var(--glim-blink-delay) infinite;
+}
+/* The flicker writes opacity: it must not light the back beam, which only shows at work. */
+.glim[data-alive][data-avatar="lighthouse"][data-state="tired"] .glim__beam--back {
+  animation: none;
 }
 .glim[data-alive][data-avatar="lighthouse"][data-state="waiting"] .glim__lamp {
   animation: glim-lamp-pulse 1.4s ease-in-out infinite;
@@ -1000,7 +1035,8 @@
 }
 .glim__hello {
   transform-box: view-box;
-  transform-origin: 88px 54px;
+  /* The elbow: the forearm and hand wave from it. */
+  transform-origin: 96px 78px;
 }
 .glim__thumb {
   transform-box: view-box;
@@ -1064,6 +1100,91 @@
 }
 .glim[data-alive] .glim__wave + .glim__wave {
   animation-delay: 0.22s;
+}
+
+/*
+ * Props for the characters without arms (props.tsx): the person's gestures, held by two
+ * floating gloves. Same keyframes as the person, with their own pivots.
+ */
+.glim__props {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.glim__glove ellipse,
+.glim__glove-finger {
+  fill: #fff;
+  stroke: #15173a;
+  stroke-width: 0.8;
+}
+.glim__glove-cuff {
+  fill: none;
+  stroke: #15173a;
+  stroke-width: 0.8;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+.glim__prop-mug {
+  transform-box: view-box;
+  transform-origin: 92px 86px;
+}
+.glim__prop-hello {
+  transform-box: view-box;
+  transform-origin: 90px 58px;
+}
+.glim__prop-thumb {
+  transform-box: view-box;
+  transform-origin: 90px 82px;
+}
+.glim__prop-scratch {
+  transform-box: view-box;
+  transform-origin: 60px 23px;
+}
+.glim__prop-think {
+  transform-box: view-box;
+  transform-origin: 76px 76px;
+}
+.glim__prop-lens {
+  transform-box: view-box;
+  transform-origin: 96px 68px;
+}
+.glim__prop-pencil {
+  transform-box: view-box;
+  transform-origin: 50px 92px;
+}
+.glim__prop-typing {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.glim[data-alive] .glim__prop-mug {
+  animation: glim-sip 7s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+}
+.glim[data-alive] .glim__prop-hello {
+  animation: glim-hello 2.8s ease-in-out infinite;
+}
+.glim[data-alive] .glim__prop-thumb {
+  animation: glim-thumb 2.2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+.glim[data-alive] .glim__prop-scratch {
+  animation: glim-scratch 2.6s linear infinite;
+}
+.glim[data-alive] .glim__prop-think {
+  animation: glim-think-tap 2.4s ease-in-out infinite;
+}
+.glim[data-alive] .glim__prop-lens {
+  animation: glim-search 2.8s ease-in-out infinite alternate;
+}
+.glim[data-alive] .glim__prop-pencil {
+  animation: glim-write 1.8s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+}
+.glim[data-alive] .glim__prop-typing {
+  animation: glim-type 0.36s ease-in-out infinite alternate;
+}
+.glim[data-alive] .glim__prop-typing + .glim__prop-typing {
+  animation-delay: 0.18s;
 }
 
 /*
@@ -1603,6 +1724,15 @@
   }
   50% {
     scale: 1.45;
+  }
+}
+/* Lighthouse at work: the halo around the lamp breathes with the turning light. */
+@keyframes glim-halo {
+  from {
+    scale: 0.85;
+  }
+  to {
+    scale: 1.2;
   }
 }
 /* Lighthouse done: two quick flashes, then calm. */

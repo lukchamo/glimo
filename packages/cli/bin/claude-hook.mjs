@@ -16,10 +16,14 @@
 
 import { randomBytes } from 'node:crypto';
 import {
+  closeSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -97,20 +101,97 @@ export function redact(text) {
     .replace(/[A-Za-z0-9+/_-]{32,}/g, '…');
 }
 
-const TOOL_PHRASES = [
-  [/^(Edit|Write|MultiEdit|NotebookEdit)$/, 'Editing files'],
-  [/^(Bash|PowerShell|Monitor|BashOutput|KillShell)$/, 'Running a command'],
-  [/^(Read|Glob|Grep|LS|NotebookRead)$/, 'Reading the codebase'],
-  [/^(WebFetch|WebSearch)$/, 'Searching the web'],
-  [/^(Agent|Task)$/, 'Delegating to a subagent'],
+/**
+ * What the glim says, in English or Spanish ("glimo hooks install --locale es"). Spanish
+ * speaks as the AI itself, the way the desktop app has always spoken.
+ */
+const PHRASES = {
+  en: {
+    edit: 'Editing files',
+    run: 'Running a command',
+    read: 'Reading the codebase',
+    web: 'Searching the web',
+    helper: 'Delegating to a subagent',
+    mcp: (server) => `Using ${server} tools`,
+    tool: 'Working on it',
+    start: 'Ready for a task',
+    prompt: 'Got a new task',
+    question: 'Has a question for you',
+    plan: 'Has a plan ready for your review',
+    permission: 'Needs your permission',
+    input: 'Needs your input',
+    stop: 'Finished its turn',
+    limit: 'Out of usage until the limit resets',
+    resume: 'The limit reset: back to work',
+    auth: 'Needs you to sign in again',
+    failed: 'Stopped by an API error',
+    terminal: 'Needs your permission in the terminal',
+    denied: 'Got your no, looking for another way',
+    allow: 'Allow',
+    deny: 'Deny',
+  },
+  es: {
+    edit: 'Editando archivos',
+    run: 'Ejecutando un comando',
+    read: 'Leyendo el código',
+    web: 'Buscando en internet',
+    helper: 'Le paso una parte a un ayudante',
+    mcp: (server) => `Usando las herramientas de ${server}`,
+    tool: 'Trabajando',
+    start: 'Listo cuando quieras',
+    prompt: 'Pensando en lo que me pediste',
+    question: 'Tengo una pregunta para ti',
+    plan: 'Necesito tu visto bueno a un plan',
+    permission: 'Necesito tu permiso',
+    input: 'Necesito un dato tuyo',
+    stop: 'Terminé, te toca',
+    limit: 'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
+    resume: 'Se reinició tu límite: sigo trabajando',
+    auth: 'Necesito que vuelvas a iniciar sesión',
+    failed: 'Algo falló y tuve que parar',
+    terminal: 'Necesito tu permiso en la terminal',
+    denied: 'Entendí que no, busco otra forma',
+    allow: 'Permitir',
+    deny: 'No permitir',
+  },
+};
+
+/** The phrases for a locale; English when it is not one we speak. */
+export const phrasesFor = (locale) => PHRASES[locale] ?? PHRASES.en;
+
+/**
+ * Claude Code tool → [kind of work, the tool's kind for the vitrina]. The glim reads the
+ * second one to pick a gesture (@glimo/glim tasks.ts): terminal and editing → laptop,
+ * reading, searching and the web → magnifier, a new file → pencil, a helper → phone.
+ */
+const TOOL_KINDS = [
+  [/^(Edit|MultiEdit|NotebookEdit)$/, 'edit', 'code-editor'],
+  [/^Write$/, 'edit', 'file-writer'],
+  [/^(Bash|PowerShell|Monitor|BashOutput|KillShell)$/, 'run', 'terminal'],
+  [/^(Read|LS|NotebookRead)$/, 'read', 'file-reader'],
+  [/^(Glob|Grep)$/, 'read', 'file-search'],
+  [/^WebSearch$/, 'web', 'web-search'],
+  [/^WebFetch$/, 'web', 'web-fetch'],
+  [/^(Agent|Task)$/, 'helper', 'subagent-call'],
 ];
 
+const mcpServer = (name) => /^mcp__(.+?)__/.exec(name)?.[1];
+
 /** A generic phrase for a tool. It says what kind of work, never what exactly. */
-export function toolPhrase(tool) {
+export function toolPhrase(tool, locale = 'en') {
   const name = String(tool ?? '');
-  const mcp = /^mcp__(.+?)__/.exec(name);
-  if (mcp) return `Using ${clip(mcp[1].replace(/[^\w .-]+/g, ' '), 40)} tools`;
-  return TOOL_PHRASES.find(([pattern]) => pattern.test(name))?.[1] ?? 'Working on it';
+  const say = phrasesFor(locale);
+  const server = mcpServer(name);
+  if (server) return say.mcp(clip(server.replace(/[^\w .-]+/g, ' '), 40));
+  return say[TOOL_KINDS.find(([pattern]) => pattern.test(name))?.[1] ?? 'tool'];
+}
+
+/** The kind of tool, for the glim's gesture: a word such as "terminal", never what it did. */
+export function toolKind(tool) {
+  const name = String(tool ?? '');
+  const server = mcpServer(name);
+  if (server) return slug(server).slice(0, 64) || null;
+  return TOOL_KINDS.find(([pattern]) => pattern.test(name))?.[2] ?? null;
 }
 
 function insideProject(file, root) {
@@ -149,6 +230,123 @@ function detailFor(tool, toolInput, root) {
   return summary ? `${clip(name, 30)}: ${summary}` : clip(name, 30);
 }
 
+// ---------- the closing question ----------
+//
+// When a turn ends with a question for you, the glim asks it instead of saying it is done.
+// Two ways, both on this computer: the AI left it with "glimo ask" (ask.json), or, opt-in
+// ("--read-questions"), it is read from the end of the conversation file. Only that one
+// short line is sent, and never one that looks like code, a path, a link or a secret.
+
+/** The spec's limit for `say`. */
+const ASK_MAX = 120;
+/** Events that close a turn or start a new one: a question left before them is stale. */
+const ASK_ENDS = new Set(['Stop', 'UserPromptSubmit', 'SessionStart', 'SessionEnd']);
+/** Only the end of the conversation file is read: the last turn is always there. */
+const TAIL_BYTES = 512 * 1024;
+/** Anything that looks like code, a path, an address or a secret never leaves this computer. */
+const UNSAFE =
+  /[`<>{}[\]|]|https?:\/\/|www\.|[a-z]:\\|\/[\w.-]+\/|\b(?:gk|sk|ghp|pk|rk)_|\b(?:token|password|contraseña|secret|api[\s_-]?key)\b|[\w-]{25,}/i;
+
+/** The question as the glim may say it, or null when it is too long or looks sensitive. */
+export function safeQuestion(text) {
+  const line = String(text ?? '')
+    .replace(/\*\*|__/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!line.endsWith('?') || line.length > ASK_MAX || UNSAFE.test(line)) return null;
+  return line;
+}
+
+/** The question a text closes with, or null. */
+function questionIn(text) {
+  // Only when the very last sentence is a question: one quoted mid-sentence is not asked.
+  const end = String(text)
+    .replace(/[*_\s]+$/, '')
+    .trim();
+  if (!end.endsWith('?')) return null;
+  const found = end.match(/[¿]?[^.!?¡¿\n]*\?$/);
+  return found ? safeQuestion(found[0]) : null;
+}
+
+/**
+ * The question the AI closed its last turn with, from the lines of a Claude Code transcript
+ * (JSONL). Pure. Only the last turn counts: the entries after the person's last message.
+ * A question asked through the app's own question box wins over one in the text.
+ */
+export function lastQuestion(lines) {
+  let text = null;
+  let boxed = null;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let entry;
+    try {
+      entry = JSON.parse(lines[i]);
+    } catch {
+      continue;
+    }
+    if (entry?.isSidechain) continue;
+    const content = entry?.message?.content;
+    if (entry?.type === 'user') {
+      const typed = typeof content === 'string' || content?.some?.((p) => p?.type === 'text');
+      if (typed) break; // the person's message: everything before it is an older turn
+      continue;
+    }
+    if (entry?.type !== 'assistant' || !Array.isArray(content)) continue;
+    for (const part of [...content].reverse()) {
+      if (!boxed && part?.type === 'tool_use' && typeof part.input?.ask === 'string') {
+        boxed = safeQuestion(part.input.ask);
+      }
+      if (text === null && part?.type === 'text' && typeof part.text === 'string') {
+        text = questionIn(part.text) ?? '';
+      }
+    }
+  }
+  return boxed || text || null;
+}
+
+/** The last lines of the transcript, read from its end; null when it cannot be read. */
+function transcriptTail(path) {
+  if (typeof path !== 'string' || !path.endsWith('.jsonl')) return null;
+  let fd;
+  try {
+    fd = openSync(path, 'r');
+    const size = fstatSync(fd).size;
+    const length = Math.min(size, TAIL_BYTES);
+    const buffer = Buffer.alloc(length);
+    readSync(fd, buffer, 0, length, size - length);
+    const lines = buffer.toString('utf8').split('\n');
+    if (length < size) lines.shift(); // the first line was cut in half
+    return lines.filter(Boolean);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** Where "glimo ask" leaves a question: the project's .glimo folder, or the one beside this file. */
+const askFiles = (root) => [
+  ...(root ? [join(root, '.glimo', 'ask.json')] : []),
+  join(HERE, 'ask.json'),
+];
+
+/**
+ * The question this turn closes with, or null. Takes the question left with "glimo ask"
+ * away once the turn is over, whatever the event.
+ */
+export function closingQuestion(input, { readQuestions = false, root = '' } = {}) {
+  const event = input.hook_event_name;
+  if (!ASK_ENDS.has(event)) return null;
+  let asked = null;
+  for (const file of askFiles(root)) {
+    const left = event === 'Stop' && !asked ? readJson(file) : null;
+    if (typeof left?.say === 'string') asked = clip(left.say, ASK_MAX);
+    forget(file);
+  }
+  if (event !== 'Stop') return null;
+  if (asked) return asked;
+  return readQuestions ? lastQuestion(transcriptTail(input.transcript_path) ?? []) : null;
+}
+
 // ---------- event → status ----------
 
 /**
@@ -156,61 +354,69 @@ function detailFor(tool, toolInput, root) {
  * Returns a status ({ state, reason, say }), { remove: true } when the session ended,
  * or null when the event changes nothing.
  */
-export function statusFor(input, { detail = false, root = '' } = {}) {
+export function statusFor(input, { detail = false, root = '', locale = 'en' } = {}) {
   const tool = input.tool_name;
-  const withDetail = (say) =>
-    detail && tool ? clip(`${say} · ${detailFor(tool, input.tool_input, root)}`, 120) : say;
+  const say = phrasesFor(locale);
+  const withDetail = (phrase) =>
+    detail && tool ? clip(`${phrase} · ${detailFor(tool, input.tool_input, root)}`, 120) : phrase;
 
   switch (input.hook_event_name) {
     case 'SessionStart':
       // After a compaction the session is in the middle of its work, not idle.
       if (input.source === 'compact') return null;
-      return { state: 'idle', reason: 'idle', say: 'Ready for a task' };
+      return { state: 'idle', reason: 'idle', say: say.start };
     case 'UserPromptSubmit':
-      return { state: 'thinking', reason: 'queued', say: 'Got a new task' };
+      return { state: 'thinking', reason: 'queued', say: say.prompt };
     case 'PreToolUse':
-    case 'PermissionRequest':
+    case 'PermissionRequest': {
       if (tool === 'AskUserQuestion') {
-        return { state: 'waiting', reason: 'input-required', say: 'Has a question for you' };
+        return { state: 'waiting', reason: 'input-required', say: say.question };
       }
       if (tool === 'ExitPlanMode') {
-        return {
-          state: 'waiting',
-          reason: 'awaiting-approval',
-          say: 'Has a plan ready for your review',
-        };
+        return { state: 'waiting', reason: 'awaiting-approval', say: say.plan };
       }
       if (input.hook_event_name === 'PermissionRequest') {
-        return {
-          state: 'waiting',
-          reason: 'awaiting-approval',
-          say: withDetail('Needs your permission'),
-        };
+        return { state: 'waiting', reason: 'awaiting-approval', say: withDetail(say.permission) };
       }
-      return { state: 'working', reason: 'working', say: withDetail(toolPhrase(tool)) };
+      const kind = toolKind(tool);
+      return {
+        state: 'working',
+        reason: 'working',
+        say: withDetail(toolPhrase(tool, locale)),
+        ...(kind ? { tools: [kind] } : {}),
+      };
+    }
     case 'Notification': {
       // Older Claude Code versions send no type, only the text.
       const type =
         input.notification_type ??
         (/permission/i.test(String(input.message ?? '')) ? 'permission_prompt' : '');
       if (type === 'permission_prompt') {
-        return { state: 'waiting', reason: 'awaiting-approval', say: 'Needs your permission' };
+        return { state: 'waiting', reason: 'awaiting-approval', say: say.permission };
       }
       if (type === 'elicitation_dialog' || type === 'elicitation_url_dialog') {
-        return { state: 'waiting', reason: 'input-required', say: 'Needs your input' };
+        return { state: 'waiting', reason: 'input-required', say: say.input };
+      }
+      // Out of usage: the task picks up again on its own when the limit resets, or it stays
+      // tired (an empty battery) until then.
+      if (type === 'quota_auto_resume_fired') {
+        return { state: 'working', reason: 'working', say: say.resume };
+      }
+      if (type === 'quota_auto_resume_disabled') {
+        return { state: 'tired', reason: 'rate-limited', say: say.limit };
       }
       return null;
     }
     case 'Stop':
-      return { state: 'done', reason: 'completed', say: 'Finished its turn' };
+      return { state: 'done', reason: 'completed', say: say.stop };
     case 'StopFailure':
       if (input.error === 'rate_limit') {
-        return { state: 'tired', reason: 'rate-limited', say: 'Hit a rate limit' };
+        return { state: 'tired', reason: 'rate-limited', say: say.limit };
       }
       if (input.error === 'authentication_failed') {
-        return { state: 'blocked', reason: 'auth-error', say: 'Needs you to sign in again' };
+        return { state: 'blocked', reason: 'auth-error', say: say.auth };
       }
-      return { state: 'blocked', reason: 'failed', say: 'Stopped by an API error' };
+      return { state: 'blocked', reason: 'failed', say: say.failed };
     case 'SessionEnd':
       return { remove: true };
     default:
@@ -258,6 +464,8 @@ export function loadSettings(dir = HERE, env = process.env) {
     key: env.GLIMO_KEY ?? saved.key,
     name: env.GLIMO_AGENT_NAME ?? saved.name,
     detail: saved.detail === true,
+    locale: (env.GLIMO_LOCALE ?? saved.locale) === 'es' ? 'es' : 'en',
+    readQuestions: saved.readQuestions === true,
     approve: saved.approve === true,
     approveSeconds: Number.isFinite(seconds) && seconds > 0 ? Math.min(600, seconds) : 120,
   };
@@ -622,8 +830,8 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
     agent,
     ...status,
     actions: [
-      { id: allow, label: 'Allow', kind: 'primary', sensitive: true },
-      { id: deny, label: 'Deny', kind: 'secondary' },
+      { id: allow, label: ctx.say.allow, kind: 'primary', sensitive: true },
+      { id: deny, label: ctx.say.deny, kind: 'secondary' },
     ],
   };
 
@@ -674,7 +882,7 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
 
     if (!decision) {
       // Nobody answered here. The buttons go away and the terminal takes over.
-      await publish(ctx, { ...status, say: 'Needs your permission in the terminal' }, after(shown));
+      await publish(ctx, { ...status, say: ctx.say.terminal }, after(shown));
       return;
     }
     const allowed = decision.actionId === allow;
@@ -689,9 +897,7 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
     await new Promise((resolve) => process.stdout.write(`${JSON.stringify(output)}\n`, resolve));
     await publish(
       ctx,
-      allowed
-        ? afterAllow
-        : { state: 'thinking', reason: 'queued', say: 'Got your no, looking for another way' },
+      allowed ? afterAllow : { state: 'thinking', reason: 'queued', say: ctx.say.denied },
       after(shown),
     );
   } finally {
@@ -703,13 +909,17 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
 
 export async function run(input, settings, env = process.env) {
   const event = input.hook_event_name;
-  const options = { detail: settings.detail, root: env.CLAUDE_PROJECT_DIR || input.cwd || '' };
-  const status = statusFor(input, options);
+  const root = env.CLAUDE_PROJECT_DIR || input.cwd || '';
+  const options = { detail: settings.detail, root, locale: settings.locale };
+  const question = closingQuestion(input, { readQuestions: settings.readQuestions, root });
+  const status = question
+    ? { state: 'waiting', reason: 'input-required', say: question }
+    : statusFor(input, options);
   if (!status) return;
 
   const dir = openSession(settings, input);
   const agent = remembered(dir, agentFor(input, settings, env), Boolean(clip(settings.name, 40)));
-  const ctx = { dir, api: connect(settings), agent };
+  const ctx = { dir, api: connect(settings), agent, say: phrasesFor(settings.locale) };
   const key = BORN + (event === 'PermissionRequest' ? HEAD_START : 0);
   if (status.remove) return leave(ctx, key);
 

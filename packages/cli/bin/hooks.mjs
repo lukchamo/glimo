@@ -1,6 +1,7 @@
 // glimo hooks — a Claude Code session shows up on the vitrina on its own.
 //
 //   glimo hooks install [--global] [--approve] [--detail] [--name <display name>]
+//                       [--locale en|es] [--read-questions]
 //   glimo hooks status [--global]
 //   glimo hooks uninstall [--global]
 //
@@ -33,6 +34,7 @@ const MIN_CLAUDE_CODE = [2, 1, 139];
 
 const USAGE = `Usage
   glimo hooks install [--global] [--approve] [--detail] [--name <display name>]
+                      [--locale en|es] [--read-questions]
   glimo hooks status [--global]
   glimo hooks uninstall [--global]`;
 
@@ -56,8 +58,9 @@ export function isOurs(handler) {
  * Code back. Only two wait: the session end (to take the glim off the vitrina) and,
  * with --approve, the permission request (to bring your answer back).
  */
-export function hookEntries(runner, { approve = false, approveSeconds } = {}) {
-  const run = (extra) => ({ type: 'command', command: 'node', args: [runner], ...extra });
+export function hookEntries(runner, { approve = false, approveSeconds, launcher = ['node'] } = {}) {
+  const [command, ...before] = launcher;
+  const run = (extra) => ({ type: 'command', command, args: [...before, runner], ...extra });
   const inBackground = [run({ async: true })];
   const seconds = approveSeconds ?? DEFAULT_APPROVE_SECONDS;
   return {
@@ -80,7 +83,9 @@ export function hookEntries(runner, { approve = false, approveSeconds } = {}) {
     ],
     Notification: [
       {
-        matcher: 'permission_prompt|elicitation_dialog|elicitation_url_dialog',
+        // Out of usage too: the task resumes on its own when the limit resets, or it waits.
+        matcher:
+          'permission_prompt|elicitation_dialog|elicitation_url_dialog|quota_auto_resume_fired|quota_auto_resume_disabled',
         hooks: inBackground,
       },
     ],
@@ -91,8 +96,30 @@ export function hookEntries(runner, { approve = false, approveSeconds } = {}) {
   };
 }
 
+/**
+ * The hooks of the old "glimo connect claude" and of the first desktop betas: one shell
+ * command that ran "glimo.mjs hook" or the app's "hook.mjs hook". They are replaced by
+ * this runner, and two of them at once would tell the vitrina everything twice.
+ */
+export function isLegacy(handler) {
+  return (
+    isRecord(handler) &&
+    typeof handler.command === 'string' &&
+    /[\\/](?:glimo|hook)\.mjs"? hook(?:\s|$)/.test(handler.command)
+  );
+}
+
+/** The same settings without the old hooks (see isLegacy). Everything else is kept. */
+export function withoutLegacy(settings) {
+  return withoutHandlers(settings, isLegacy);
+}
+
 /** The same settings without our handlers. Everything else is kept as it was. */
 export function withoutOurs(settings) {
+  return withoutHandlers(settings, isOurs);
+}
+
+function withoutHandlers(settings, mine) {
   const next = structuredClone(settings);
   if (!isRecord(next.hooks)) return next;
   let removed = false;
@@ -100,12 +127,12 @@ export function withoutOurs(settings) {
     if (!Array.isArray(groups)) continue;
     const kept = [];
     for (const group of groups) {
-      if (!isRecord(group) || !Array.isArray(group.hooks) || !group.hooks.some(isOurs)) {
+      if (!isRecord(group) || !Array.isArray(group.hooks) || !group.hooks.some(mine)) {
         kept.push(group);
         continue;
       }
       removed = true;
-      const others = group.hooks.filter((handler) => !isOurs(handler));
+      const others = group.hooks.filter((handler) => !mine(handler));
       if (others.length > 0) kept.push({ ...group, hooks: others });
     }
     if (kept.length > 0) next.hooks[event] = kept;
@@ -115,9 +142,12 @@ export function withoutOurs(settings) {
   return next;
 }
 
-/** The same settings with our entries added once, after whatever is already there. */
+/**
+ * The same settings with our entries added once, after whatever is already there. The old
+ * hooks (see isLegacy) go: the runner replaces them.
+ */
 export function mergeHooks(settings, entries) {
-  const next = withoutOurs(settings);
+  const next = withoutOurs(withoutLegacy(settings));
   if (next.hooks !== undefined && !isRecord(next.hooks)) {
     throw new Error('The "hooks" setting is not an object, so nothing was changed.');
   }
@@ -272,6 +302,8 @@ function install(flags, out, { loadConfig, findConfig, claudeVersion = claudeCod
   }
   const approve = flags.approve === true;
   const detail = flags.detail === true;
+  const locale = flags.locale === 'es' ? 'es' : null;
+  const readQuestions = flags['read-questions'] === true;
   const name = typeof flags.name === 'string' ? flags.name.trim() : '';
   const asked = Number(flags['approve-seconds']);
   const seconds = Number.isFinite(asked) && asked > 0 ? Math.min(600, Math.max(10, asked)) : 120;
@@ -300,6 +332,8 @@ function install(flags, out, { loadConfig, findConfig, claudeVersion = claudeCod
     ...(sameVitrina ? {} : { url: config.url, id: config.id, key: config.key }),
     ...(name ? { name } : {}),
     ...(detail ? { detail: true } : {}),
+    ...(locale ? { locale } : {}),
+    ...(readQuestions ? { readQuestions: true } : {}),
     ...(approve ? { approve: true, approveSeconds: seconds } : {}),
   };
   const optionsFile = join(where.glimo, OPTIONS);
@@ -329,6 +363,13 @@ function install(flags, out, { loadConfig, findConfig, claudeVersion = claudeCod
     lines.push(
       'With --detail it also sends the tool name and up to 80 characters about what it is doing:',
       'a command, a file name, a search.',
+    );
+  }
+  if (readQuestions) {
+    lines.push(
+      'With --read-questions, when a turn ends with a question for you, that one line is read on',
+      'this computer and sent, so the glim can ask it. Never one that looks like code, a path, a',
+      'link or a secret.',
     );
   }
   if (approve) {
@@ -366,8 +407,8 @@ function install(flags, out, { loadConfig, findConfig, claudeVersion = claudeCod
 function uninstall(flags, out, { findConfig }) {
   const where = locate(flags, findConfig);
   const { settings, text } = readSettings(where.settings);
-  const next = withoutOurs(settings);
-  const registered = registeredEvents(settings).length > 0;
+  const next = withoutOurs(withoutLegacy(settings));
+  const registered = JSON.stringify(next) !== JSON.stringify(settings);
   if (registered) {
     if (Object.keys(next).length === 0 && !where.global) {
       // Nothing else was in the project's local settings: leave no empty file behind.
@@ -439,6 +480,8 @@ function status(flags, out, { findConfig, defaultUrl }) {
     saved.approve === true
       ? `approve (waits ${saved.approveSeconds ?? DEFAULT_APPROVE_SECONDS} seconds for your answer)`
       : '',
+    saved.readQuestions === true ? 'read-questions (a closing question is sent)' : '',
+    saved.locale === 'es' ? 'Spanish' : '',
     name ? `name "${name}"` : '',
   ].filter(Boolean);
   out(
@@ -459,7 +502,7 @@ export function hooks(positional, flags, out, deps) {
   // "--global install" parses as global=install: put such strays back where they belong.
   const rest = [...positional];
   const options = { ...flags };
-  for (const flag of ['global', 'approve', 'detail']) {
+  for (const flag of ['global', 'approve', 'detail', 'read-questions']) {
     if (typeof options[flag] === 'string') {
       rest.push(options[flag]);
       options[flag] = true;

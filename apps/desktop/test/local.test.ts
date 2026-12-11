@@ -167,6 +167,22 @@ describe('the vitrina inside the app', () => {
     expect((await fetch(`${url}/..%2f..%2fetc`)).status).toBe(404);
   });
 
+  it('lets a glim leave when its session ends, with the key only', async () => {
+    await post({ agent: { id: 'cc-shop-ab12', name: 'Claude · shop' }, state: 'done' });
+    const leave = (key = local.key) =>
+      fetch(`${url}/api/vitrinas/${local.id}/agents/cc-shop-ab12`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${key}` },
+      });
+    expect((await leave('gk_wrong')).status).toBe(401);
+    expect((await leave()).status).toBe(200);
+    expect((await leave()).status).toBe(404);
+    const snapshot = (await (await fetch(`${url}/api/vitrinas/${local.id}`)).json()) as {
+      agents: { agent: { id: string } }[];
+    };
+    expect(snapshot.agents.map((agent) => agent.agent.id)).not.toContain('cc-shop-ab12');
+  });
+
   it('does not answer other websites', async () => {
     const response = await fetch(`${url}/api/vitrinas/${local.id}`, {
       headers: { origin: 'https://evil.example' },
