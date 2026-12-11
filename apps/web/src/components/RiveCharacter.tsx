@@ -7,12 +7,11 @@ import type { GlimState } from '@glimo/spec';
 import { Fit, Layout, Rive, RuntimeLoader } from '@rive-app/canvas-lite';
 import wasmUrl from '@rive-app/canvas-lite/rive.wasm?url';
 import { useEffect, useRef, useState } from 'react';
+import type { RiveArt } from '../lib/characters';
 import { motionOff } from '../lib/motion';
 
 RuntimeLoader.setWasmUrl(wasmUrl);
 RuntimeLoader.setWasmFallbackUrl(null);
-
-const SRC = '/rive/buddy.riv';
 
 /** The order of the moods, tasks and reactions in the Rive file (apps/web/rive/build-buddy.mjs). */
 const MOODS: readonly GlimState[] = [
@@ -50,8 +49,6 @@ const writeTo = (player: Rive | null, name: string, value: number) => {
  * One-off timers, no loop.
  */
 const SETTLE_MS = [150, 600, 1500, 3000, 5000, 8000] as const;
-/** Where the still drawing sits in the canvas, as the Rive scene frames it (build-buddy.mjs). */
-const STILL_SRC = '/rive/buddy.svg';
 const repaint = (player: Rive, element: HTMLCanvasElement) => {
   // biome-ignore lint/correctness/noSelfAssign: assigning the width resets the canvas buffer.
   element.width = element.width;
@@ -84,6 +81,7 @@ const showStill = (player: Rive | null, stopping: { current?: ReturnType<typeof 
 };
 
 export function RiveCharacter({
+  art,
   state,
   task,
   reaction,
@@ -91,6 +89,8 @@ export function RiveCharacter({
   alive = true,
   label,
 }: {
+  /** Which character: its file and still drawing. Fixed for the life of the component. */
+  art: RiveArt;
   state: GlimState;
   task?: GlimTask | null;
   /** A new id plays the reaction again. */
@@ -108,6 +108,7 @@ export function RiveCharacter({
   now.current = { mood, work, alive };
   const stopping = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one file per component (Character keys it).
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
@@ -116,7 +117,7 @@ export function RiveCharacter({
     let loaded = false;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const player = new Rive({
-      src: SRC,
+      src: art.src,
       canvas: element,
       autoplay: true,
       autoBind: true,
@@ -136,11 +137,30 @@ export function RiveCharacter({
     const settle = () => {
       if (!loaded) return;
       if (!holdsCharacter(element)) repaint(player, element);
-      // Checked on the next frame, once the player has drawn again.
-      requestAnimationFrame(() => setReady(holdsCharacter(element)));
+      // Checked on the next frame, once the player has drawn again. Once it has held the
+      // character it stays shown: hiding it again would bring the still drawing back behind
+      // the moving one.
+      requestAnimationFrame(() => {
+        if (holdsCharacter(element)) setReady(true);
+      });
     };
     window.addEventListener('resize', settle);
+    // Sharp at any size: when it takes more (or fewer) screen pixels, from the size picked in
+    // the desktop app or the screen's own scale, the drawing surface follows. Otherwise the
+    // first bitmap is stretched and blurs. The observer only reports changes: no loop.
+    const sharp = new ResizeObserver(([entry]) => {
+      const pixels = entry?.devicePixelContentBoxSize?.[0];
+      if (!loaded || !pixels) return;
+      if (Math.abs(pixels.inlineSize - element.width) < 2) return;
+      player.resizeDrawingSurfaceToCanvas();
+    });
+    try {
+      sharp.observe(element, { box: 'device-pixel-content-box' });
+    } catch {
+      sharp.observe(element);
+    }
     return () => {
+      sharp.disconnect();
       for (const timer of timers) clearTimeout(timer);
       clearTimeout(stopping.current);
       window.removeEventListener('resize', settle);
@@ -180,7 +200,18 @@ export function RiveCharacter({
       style={{ width: size, height: size }}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     >
-      <img className="rive-character__still" src={STILL_SRC} alt="" draggable={false} />
+      <img
+        className="rive-character__still"
+        src={art.still}
+        alt=""
+        draggable={false}
+        style={{
+          left: `${art.box.left}%`,
+          top: `${art.box.top}%`,
+          width: `${art.box.width}%`,
+          height: `${art.box.height}%`,
+        }}
+      />
       <canvas
         ref={canvas}
         width={size * 2}

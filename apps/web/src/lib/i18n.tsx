@@ -24,6 +24,7 @@ const en = {
     spec: 'Spec',
     github: 'GitHub',
     start: 'Get started',
+    download: 'Download',
     skip: 'Skip to content',
     otherLanguage: 'Español',
     otherLanguageLabel: 'Ver en español',
@@ -43,6 +44,51 @@ const en = {
     vitrinaTitle: 'My vitrina',
     pause: 'Pause demo',
     play: 'Play demo',
+  },
+  about: {
+    title: 'What is Glimo',
+    lead: 'Glimo puts your AI on your screen as a small character. It does not guess: its face, its hands and its signal are what your AI is really doing, so a glance tells you whether it is working, thinking or waiting for you.',
+    points: [
+      {
+        title: 'It is the AI itself',
+        body: 'Not a mascot that decorates. When Claude Code works, the character works. When it needs you, it waves.',
+      },
+      {
+        title: 'It lets you know',
+        body: 'When your AI waits for an answer or gets stuck, the character tells you, and Glimo can send you a notification.',
+      },
+      {
+        title: 'Your work stays with you',
+        body: 'Glimo reads only the state of your AI. Your prompts, answers and files stay on your computer, and it spends no tokens.',
+      },
+    ],
+  },
+  cast: {
+    title: 'Meet the characters',
+    lead: 'Pick the one that fits your work. They all show the same eight states and use their hands for each task: writing, searching, coding or calling.',
+  },
+  how: {
+    title: 'How it works',
+    steps: [
+      {
+        title: 'Download Glimo',
+        body: 'Install it on Windows. Your character appears on the screen, with a small window to pick who it is and how big.',
+      },
+      {
+        title: 'Open Claude Code',
+        body: 'Glimo connects to it in one click. Every AI that starts working shows up in the app.',
+      },
+      {
+        title: 'Keep working',
+        body: 'The character writes, searches, codes or calls while your AI does. When it finishes or needs you, it lets you know.',
+      },
+    ],
+  },
+  download: {
+    title: 'Download Glimo',
+    lead: 'Free and open source, for Windows 10 and 11. It is a beta: tell us what you find.',
+    button: 'Download for Windows',
+    note: 'Windows may say it does not know the app yet. Choose More info, then Run anyway.',
   },
   states: {
     title: 'How to read your vitrina',
@@ -177,11 +223,11 @@ const en = {
     previous: 'Previous character',
     next: 'Next character',
     about: {
-      glim: 'The original. Simple and friendly.',
+      glim: 'The original drop: it floats by your side.',
       star: 'Drive: it pushes the work forward.',
       lighthouse: 'Watch: it keeps an eye out for you.',
       person: 'Your team: someone who covers for you.',
-      buddy: 'Trial with Rive: it sits on the edge and swings its leg while it works.',
+      buddy: 'Your buddy: it sits on the edge and swings its leg while it works.',
     },
     live: (n: number) => (n === 1 ? '1 AI connected' : `${n} AIs connected`),
     liveNone: 'Waiting for your AIs',
@@ -300,6 +346,7 @@ const es: Dict = {
     spec: 'Spec',
     github: 'GitHub',
     start: 'Empezar',
+    download: 'Descargar',
     skip: 'Saltar al contenido',
     otherLanguage: 'English',
     otherLanguageLabel: 'View in English',
@@ -319,6 +366,51 @@ const es: Dict = {
     vitrinaTitle: 'Mi vitrina',
     pause: 'Pausar demo',
     play: 'Reanudar demo',
+  },
+  about: {
+    title: 'Qué es Glimo',
+    lead: 'Glimo pone a tu IA en tu pantalla como un personaje pequeño. No adivina: su cara, sus manos y su señal son lo que tu IA está haciendo de verdad, así que con una mirada sabes si trabaja, piensa o te espera.',
+    points: [
+      {
+        title: 'Es la IA misma',
+        body: 'No es una mascota de adorno. Cuando Claude Code trabaja, el personaje trabaja. Cuando te necesita, te saluda.',
+      },
+      {
+        title: 'Te avisa',
+        body: 'Cuando tu IA espera una respuesta o se atasca, el personaje te lo dice, y Glimo puede mandarte una notificación.',
+      },
+      {
+        title: 'Tu trabajo se queda contigo',
+        body: 'Glimo solo lee el estado de tu IA. Tus mensajes, respuestas y archivos se quedan en tu computador, y no gasta tokens.',
+      },
+    ],
+  },
+  cast: {
+    title: 'Conoce a los personajes',
+    lead: 'Elige el que va con tu trabajo. Todos muestran los mismos ocho estados y usan las manos en cada tarea: escribir, buscar, programar o llamar.',
+  },
+  how: {
+    title: 'Cómo funciona',
+    steps: [
+      {
+        title: 'Descarga Glimo',
+        body: 'Instálalo en Windows. Tu personaje aparece en la pantalla, con una ventanita para elegir quién es y de qué tamaño.',
+      },
+      {
+        title: 'Abre Claude Code',
+        body: 'Glimo se conecta con un clic. Cada IA que empieza a trabajar aparece en la app.',
+      },
+      {
+        title: 'Sigue trabajando',
+        body: 'El personaje escribe, busca, programa o llama mientras tu IA lo hace. Cuando termina o te necesita, te avisa.',
+      },
+    ],
+  },
+  download: {
+    title: 'Descarga Glimo',
+    lead: 'Gratis y de código abierto, para Windows 10 y 11. Es una beta: cuéntanos lo que encuentres.',
+    button: 'Descargar para Windows',
+    note: 'Windows puede decir que todavía no conoce la app. Elige Más información y luego Ejecutar de todas formas.',
   },
   states: {
     title: 'Así se lee tu vitrina',
@@ -452,11 +544,11 @@ const es: Dict = {
     previous: 'Personaje anterior',
     next: 'Personaje siguiente',
     about: {
-      glim: 'El original. Sencillo y amable.',
+      glim: 'La gota original: flota a tu lado.',
       star: 'Impulso: empuja el trabajo hacia adelante.',
       lighthouse: 'Vigía: está pendiente por ti.',
       person: 'Tu equipo: alguien que te cubre.',
-      buddy: 'Prueba con Rive: se sienta en el borde y balancea la pierna mientras trabaja.',
+      buddy: 'Tu compa: se sienta en el borde y balancea la pierna mientras trabaja.',
     },
     live: (n: number) => (n === 1 ? '1 IA conectada' : `${n} IAs conectadas`),
     liveNone: 'Esperando a tus IAs',

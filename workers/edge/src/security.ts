@@ -149,7 +149,8 @@ export async function readJson(
 /** Content Security Policy for HTML. Keep in sync with apps/web/public/_headers (tested). */
 export const HTML_CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // wasm-unsafe-eval: compiling WebAssembly only (the Rive characters), never eval of text.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",

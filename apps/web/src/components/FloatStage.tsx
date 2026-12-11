@@ -88,6 +88,8 @@ export function FloatStage({
     held: boolean;
     last: number;
     frame: number;
+    /** The size picked in the desktop app (a CSS zoom): screen pixels over page pixels. */
+    zoom: number;
   } | null>(null);
   useEffect(() => () => cancelAnimationFrame(motion.current?.frame ?? 0), []);
   const dragged = useRef(false);
@@ -218,8 +220,11 @@ export function FloatStage({
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 || !desktop) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const box = event.currentTarget.getBoundingClientRect();
-    const at = { x: event.clientX - box.left, y: event.clientY - box.top };
+    // Measured on screen, used inside the zoomed stage: in the character's own pixels.
+    const zoom = (event.currentTarget as { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const box = { width: rect.width / zoom, height: rect.height / zoom };
+    const at = { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
     // Where you hold it: it hangs and turns from that point, the only one with support.
     event.currentTarget.style.setProperty(
       '--float-grip',
@@ -231,10 +236,11 @@ export function FloatStage({
       ? null
       : {
           swing: createSwing(at, { x: box.width * CENTER.x, y: box.height * CENTER.y }),
-          hand: { x: event.screenX, y: event.screenY },
+          hand: { x: event.screenX / zoom, y: event.screenY / zoom },
           held: true,
           last: 0,
           frame: 0,
+          zoom,
         };
   };
   const step = (time: number) => {
@@ -265,7 +271,8 @@ export function FloatStage({
     }
     desktop.dragMove();
     // The window follows the cursor, so the screen position is where the hand really is.
-    if (motion.current) motion.current.hand = { x: event.screenX, y: event.screenY };
+    const now = motion.current;
+    if (now) now.hand = { x: event.screenX / now.zoom, y: event.screenY / now.zoom };
   };
   const onPointerUp = () => {
     const start = press.current;

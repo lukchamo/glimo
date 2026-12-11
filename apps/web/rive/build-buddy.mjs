@@ -65,8 +65,29 @@ const SHOULDER_R = [2890, 2340];
 const ARM_Y = ARM_L / 2 - ARM_W / 2;
 const arm = () =>
   `<Shape x="0" y="${ARM_Y}" name="arm"><Rectangle originX="0.5" originY="0.5" width="${ARM_W}" height="${ARM_L}" cornerRadiusTL="${ARM_W / 2}" name="Path"/>${fill('FFFD974C')}${stroke('FFAE4915', 16)}</Shape><Shape x="34" y="${ARM_Y + 20}" name="arm shade"><Rectangle originX="0.5" originY="0.5" width="${ARM_W}" height="${ARM_L}" cornerRadiusTL="${ARM_W / 2}" name="Path"/>${fill('FFAE4915')}</Shape>`;
+// What the right hand holds lives in the arm, so it goes wherever the hand goes: upright at the
+// pose given (the task's arm angle), tilting a little as the arm moves, as a held thing does.
+const HAND_Y = ARM_L - ARM_W / 2;
+const held = (deg, id, name, body) =>
+  `<Node x="0" y="${HAND_Y}" rotation="${(-(deg * Math.PI) / 180).toFixed(4)}" scaleX="${(1 / content[2]).toFixed(4)}" scaleY="${(1 / content[3]).toFixed(4)}" opacity="0" name="${name}" id="${id}">${body}</Node>`;
+const SEARCH_ARM = [-100, -118];
+const CALL_ARM = -173;
+const HELD = [
+  held(
+    (SEARCH_ARM[0] + SEARCH_ARM[1]) / 2,
+    '0:52',
+    'Search',
+    `<Node x="-40" y="-48" name="grip"><Node name="lens" id="0:53">${rect(26, 34, 12, 46, 6, fill('FF15173A'), ' rotation="-0.75"')}${ellipse(0, 0, 66, 66, fill('99E8F4FF') + stroke('FF15173A', 9))}</Node></Node>`,
+  ),
+  held(
+    CALL_ARM,
+    '0:56',
+    'Call',
+    `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, 36, 66, 9, fill('FF15173A'))}${rect(0, 0, 26, 44, 4, fill('FF2A2E6B'))}</Node>`,
+  ),
+].join('');
 const ARMS = `<Node x="${SHOULDER_L[0]}" y="${SHOULDER_L[1]}" name="armLeft" id="0:36">${arm()}</Node>
-<Node x="${SHOULDER_R[0]}" y="${SHOULDER_R[1]}" name="armRight" id="0:37">${arm()}</Node>`;
+<Node x="${SHOULDER_R[0]}" y="${SHOULDER_R[1]}" name="armRight" id="0:37">${HELD}${arm()}</Node>`;
 
 // Signals: what the state says besides the pose (never colour alone).
 const BADGE = [392, 92];
@@ -157,26 +178,12 @@ const PROPS = {
         fill('FF15173A'),
       )}</Node>`,
   ),
-  search: group(
-    '0:52',
-    'Search',
-    380,
-    250,
-    `<Node name="lens" id="0:53">${rect(26, 34, 12, 46, 6, fill(NAVY), ' rotation="-0.75"')}${ellipse(0, 0, 66, 66, fill('99E8F4FF') + stroke(NAVY, 9))}</Node>`,
-  ),
   code: group(
     '0:54',
     'Code',
     252,
     372,
     `<Node name="laptop" id="0:55">${rect(0, -6, 150, 92, 8, fill(NAVY))}${ellipse(0, -6, 16, 16, fill('FF2A2E6B'))}${rect(0, 44, 176, 12, 5, fill('FF2A2E6B'))}</Node>`,
-  ),
-  call: group(
-    '0:56',
-    'Call',
-    352,
-    168,
-    `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, 36, 66, 9, fill(NAVY))}${rect(0, 0, 26, 44, 4, fill('FF2A2E6B'))}</Node>`,
   ),
 };
 
@@ -472,15 +479,10 @@ const TASKS = [
     'Buscar',
     120,
     on('0:52', {
-      '0:53 x': [
-        [0, -20],
-        [60, 20],
-        [120, -20],
-      ],
       '0:37 rotation': [
-        [0, R(-100)],
-        [60, R(-118)],
-        [120, R(-100)],
+        [0, R(SEARCH_ARM[0])],
+        [60, R(SEARCH_ARM[1])],
+        [120, R(SEARCH_ARM[0])],
       ],
     }),
   ],
@@ -525,7 +527,7 @@ const TASKS = [
         [24, 0.32],
         [60, 0.32],
       ],
-      '0:37 rotation': hold(-173),
+      '0:37 rotation': hold(CALL_ARM),
     }),
   ],
 ];

@@ -173,6 +173,19 @@ function putBox(win: BrowserWindow, settings: Settings, at: { x: number; y: numb
   win.setPosition(frame.x, frame.y);
 }
 
+/**
+ * Draws the character at its size. Not the window's zoom: Chromium shares a zoom between every
+ * window of the same address, so the main window grew with it. A style read only by the
+ * floating page (site.css, `--float-zoom`) scales just the character and its bubble.
+ */
+const zoomStyles = new WeakMap<BrowserWindow, string>();
+async function zoomTo(win: BrowserWindow, scale: Scale, fresh = false): Promise<void> {
+  const before = fresh ? undefined : zoomStyles.get(win);
+  const key = await win.webContents.insertCSS(`:root { --float-zoom: ${scale}; }`);
+  zoomStyles.set(win, key);
+  if (before) await win.webContents.removeInsertedCSS(before);
+}
+
 /** The person picked another size: apply it and remember it, with where it ended up. */
 function resize(win: BrowserWindow, settings: Settings, scale: Scale): void {
   const before = { ...boxAt(win, settings), ...sizeOf(settings) };
@@ -186,7 +199,7 @@ function resize(win: BrowserWindow, settings: Settings, scale: Scale): void {
     area,
   );
   win.setBounds(frameFor(settings.scale, at));
-  win.webContents.setZoomFactor(settings.scale);
+  void zoomTo(win, settings.scale).catch(() => {});
   if (settings.position) settings.position = at;
   saveSettings(settings);
 }
@@ -253,7 +266,10 @@ function createWindow(
     retry = setTimeout(load, RETRY_MS);
   });
   win.webContents.on('did-finish-load', () => {
-    win.webContents.setZoomFactor(settings.scale);
+    // The window itself at its own size: earlier versions zoomed it, and Chromium remembers a
+    // zoom for the address, which the main window shares.
+    win.webContents.setZoomFactor(1);
+    void zoomTo(win, settings.scale, true).catch(() => {});
     onReach(true);
   });
   win.webContents.on('render-process-gone', () => load());

@@ -1,9 +1,9 @@
-// One character, whoever draws it: the glim's own avatars (SVG and CSS), or the Rive trial
-// (buddy). Every place that shows the character the person picked goes through here.
+// One character, whoever draws it: Rive for those with a file (RIVE_ART), the glim (SVG and
+// CSS) for the rest. Every place that shows the character the person picked goes through here.
 
 import { Glim, type GlimTask, type Reaction } from '@glimo/glim';
 import type { GlimState } from '@glimo/spec';
-import type { Character as Pick } from '../lib/characters';
+import { type Character as Pick, RIVE_ART } from '../lib/characters';
 import { useLocale } from '../lib/i18n';
 import { RiveCharacter } from './RiveCharacter';
 
@@ -25,11 +25,23 @@ export function Character({
   alive?: boolean;
 }) {
   const locale = useLocale();
-  if (avatar === 'buddy') {
+  const art = RIVE_ART[avatar];
+  if (art) {
+    // A new key for another character: the player loads one file for its whole life.
     return (
-      <RiveCharacter state={state} task={task} reaction={reaction} size={size} alive={alive} />
+      <RiveCharacter
+        key={avatar}
+        art={art}
+        state={state}
+        task={task}
+        reaction={reaction}
+        size={size}
+        alive={alive}
+      />
     );
   }
+  // Only Rive draws Compa: never reached, it says so to the types.
+  if (avatar === 'buddy') return null;
   return (
     <Glim
       state={state}

@@ -18,6 +18,7 @@ export function Header({ tone, path }: { tone: 'ultramar' | 'light'; path: strin
         <Logo tone={tone === 'ultramar' ? 'on-ultramar' : 'on-light'} />
         <nav className="site-nav" aria-label={copy.nav.main}>
           <Link href={localePath(locale, '/playground')}>{copy.nav.playground}</Link>
+          <Link href={`${home}#download`}>{copy.nav.download}</Link>
           <Link href={`${home}#skills`}>{copy.nav.skills}</Link>
           <Link href={`${home}#spec`}>{copy.nav.spec}</Link>
           <a href={SITE.repoUrl}>{copy.nav.github}</a>
@@ -51,6 +52,7 @@ export function Footer() {
         <Logo tone="on-light" size={24} />
         <nav aria-label={copy.nav.footer}>
           <Link href={localePath(locale, '/playground')}>{copy.nav.playground}</Link>
+          <Link href={`${home}#download`}>{copy.nav.download}</Link>
           <Link href={`${home}#skills`}>{copy.nav.skills}</Link>
           <Link href={`${home}#spec`}>{copy.nav.spec}</Link>
           <a href={SITE.repoUrl}>{copy.nav.github}</a>

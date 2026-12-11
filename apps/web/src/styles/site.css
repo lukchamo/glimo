@@ -953,6 +953,42 @@ pre {
   line-height: 1.75;
 }
 
+/* Characters (Cast.tsx) */
+.cast {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cast__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 20px 18px 24px;
+  border-radius: var(--r-lg);
+  background: var(--white);
+  text-align: center;
+}
+.cast__stage {
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  margin-bottom: 4px;
+}
+.cast__card h3 {
+  font-size: 19px;
+}
+.cast__card p {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
 /* Principles */
 .principles {
   display: grid;
@@ -1497,6 +1533,9 @@ input[type="range"] {
    apps/desktop/src/config.ts); clicks go through it. */
 :root[data-float] .float__stage {
   padding: 60px 170px calc(220px + 4px);
+  /* The size picked in the desktop app (zoomTo in apps/desktop/src/main.ts): only this page. */
+  zoom: var(--float-zoom, 1);
+  min-height: calc(100vh / var(--float-zoom, 1));
 }
 .float__news {
   display: grid;
