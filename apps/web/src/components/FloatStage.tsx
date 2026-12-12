@@ -15,6 +15,7 @@ import { motionOff } from '../lib/motion';
 import { createSwing } from '../lib/swing';
 import { useSettled } from '../lib/useSettled';
 import { Character } from './Character';
+import { PASTIMES, type Pastime } from './RiveCharacter';
 
 /** What the desktop app adds to the page (apps/desktop/src/preload.cts). Absent in a browser. */
 interface DesktopBridge {
@@ -54,7 +55,7 @@ const LAND_MS = 360;
 const DIZZY_MS = 2400;
 /** Its centre of mass, as a share of its box: the body sits low in it. */
 const CENTER = { x: 0.5, y: 0.62 } as const;
-/** While nothing is going on, a little walk every two to five minutes. */
+/** While nothing is going on, something to do (a walk or a pastime) every two to five minutes. */
 const STROLL_EVERY_MS = [120_000, 300_000] as const;
 /** As long as the app takes to move the window (apps/desktop/src/stroll.ts). */
 const STROLL_MS = 1500;
@@ -74,7 +75,7 @@ export function FloatStage({
   const copy = useCopy();
   const shown = useSettled(agent);
   const [news, setNews] = useState<News | null>(null);
-  const [reaction, setReaction] = useState<{ kind: Reaction; id: number } | null>(null);
+  const [reaction, setReaction] = useState<{ kind: Reaction | Pastime; id: number } | null>(null);
   const [hold, setHold] = useState<'drag' | 'fall' | 'land' | 'dizzy' | null>(null);
   const [walk, setWalk] = useState<{ side: 'left' | 'right'; id: number } | null>(null);
   const previous = useRef<GlimoStatus | undefined>(undefined);
@@ -168,23 +169,32 @@ export function FloatStage({
     return () => clearTimeout(timer);
   }, [hold]);
 
-  // Now and then, while it has nothing to tell you, it takes a few steps to one side and
-  // stops. Only on the desktop, never while you hold it, call you or prefer less motion.
+  // Now and then, while it has nothing to tell you, it does something: a few steps to one
+  // side (only on the desktop, which can move its window) or a pastime: it stretches, looks
+  // around or yawns. Never while you hold it, while it calls you, or if you prefer less motion.
   const resting = agent !== undefined && (shown ?? agent.state) === 'idle' && !news?.stay && !hold;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: after a walk or a reaction, the next one is counted from then.
   useEffect(() => {
     const stroll = window.glimoDesktop?.stroll;
-    if (!resting || walk || !stroll || motionOff()) return;
+    if (!resting || walk || motionOff()) return;
     const [min, max] = STROLL_EVERY_MS;
     const timer = setTimeout(
-      () =>
-        stroll().then(
+      () => {
+        const pick = Math.floor(Math.random() * (PASTIMES.length + (stroll ? 1 : 0)));
+        const pastime = PASTIMES[pick];
+        if (pastime) {
+          setReaction({ kind: pastime, id: Date.now() });
+          return;
+        }
+        stroll?.().then(
           (dx) => dx !== 0 && setWalk({ side: dx < 0 ? 'left' : 'right', id: Date.now() }),
           () => {},
-        ),
+        );
+      },
       min + Math.random() * (max - min),
     );
     return () => clearTimeout(timer);
-  }, [resting, walk]);
+  }, [resting, walk, reaction]);
 
   useEffect(() => {
     if (!walk) return;

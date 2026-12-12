@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error The CLI is plain JavaScript with no type declarations (zero dependencies).
 import * as cliHooks from '../../../packages/cli/bin/hooks.mjs';
 import {
+  connectedElsewhere,
   type GlimoHooks,
   hasLegacy,
   isConnected,
@@ -75,6 +76,23 @@ describe('connecting Claude Code', () => {
     expect(settingsText(place)).not.toContain('gk_local');
     expect(isConnected(settingsText(place), place.glimoDir, 'vlocal')).toBe(true);
     expect(isConnected(settingsText(place), place.glimoDir, 'vother')).toBe(false);
+  });
+
+  it('takes back a runner that reports to another identity of the app, and no other', () => {
+    const place = sandbox();
+    const ports = [47821, 47822];
+    expect(connectedElsewhere(settingsText(place), place.glimoDir, 'vnew', ports)).toBe(false);
+    expect(setConnected(place, hooks)).toBe(true);
+    // Same app, another identity (its data was copied or reset): the app takes it back.
+    expect(connectedElsewhere(settingsText(place), place.glimoDir, 'vnew', ports)).toBe(true);
+    // Already this one: nothing to take back.
+    expect(connectedElsewhere(settingsText(place), place.glimoDir, 'vlocal', ports)).toBe(false);
+    // A runner the CLI pointed at another vitrina (a dev server, a hosted one) stays as it is.
+    for (const url of ['http://127.0.0.1:8787', 'https://glimo.dev']) {
+      const other = { ...place, vitrina: { ...place.vitrina, url } };
+      expect(setConnected(other, hooks)).toBe(true);
+      expect(connectedElsewhere(settingsText(other), other.glimoDir, 'vnew', ports)).toBe(false);
+    }
   });
 
   it('writes nothing on a start where nothing changed, and follows a new port', () => {

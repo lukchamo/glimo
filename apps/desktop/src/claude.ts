@@ -83,6 +83,25 @@ export function isConnected(settingsText: string | null, glimoDir: string, id: s
 }
 
 /**
+ * Whether Claude Code runs the runner, but the runner reports to another vitrina inside a Glimo
+ * app on this computer (127.0.0.1, at one of the app's own ports): one that started with
+ * another identity, for example from another copy of the app's data. That runner is the app's,
+ * so the app takes it back. A runner the CLI pointed at any other vitrina is left alone.
+ */
+export function connectedElsewhere(
+  settingsText: string | null,
+  glimoDir: string,
+  id: string,
+  ports: readonly number[],
+): boolean {
+  if (!settingsText?.includes(runnerPath(glimoDir))) return false;
+  const runner = readJson(join(glimoDir, 'hook.json')) as { id?: unknown; url?: unknown } | null;
+  if (!runner || runner.id === id || typeof runner.url !== 'string') return false;
+  const at = /^http:\/\/127\.0\.0\.1:(\d+)$/.exec(runner.url);
+  return !!at && ports.includes(Number(at[1]));
+}
+
+/**
  * Whether the settings still run the hook of the first betas. The app replaces it with the
  * runner on its own when it starts: both at once would say everything twice.
  */

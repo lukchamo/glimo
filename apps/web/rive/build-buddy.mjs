@@ -3,6 +3,8 @@
 //   node build-buddy.mjs buddy.converted.rml <project>/scene.rml
 // The machine reads three view model numbers (see README.md): state, task and reaction.
 import fs from 'node:fs';
+import { pastimes } from './pastimes.mjs';
+import { repeat, taskDetails } from './task-details.mjs';
 
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const content = src
@@ -65,6 +67,8 @@ const SHOULDER_R = [2890, 2340];
 const ARM_Y = ARM_L / 2 - ARM_W / 2;
 const arm = () =>
   `<Shape x="0" y="${ARM_Y}" name="arm"><Rectangle originX="0.5" originY="0.5" width="${ARM_W}" height="${ARM_L}" cornerRadiusTL="${ARM_W / 2}" name="Path"/>${fill('FFFD974C')}${stroke('FFAE4915', 16)}</Shape><Shape x="34" y="${ARM_Y + 20}" name="arm shade"><Rectangle originX="0.5" originY="0.5" width="${ARM_W}" height="${ARM_L}" cornerRadiusTL="${ARM_W / 2}" name="Path"/>${fill('FFAE4915')}</Shape>`;
+// The small details each task adds (task-details.mjs). R is read when a task is built.
+const D = taskDetails({ rect, ellipse, line, fill, stroke, R: (d) => R(d), NAVY, WHITE });
 // What the right hand holds lives in the arm, so it goes wherever the hand goes: upright at the
 // pose given (the task's arm angle), tilting a little as the arm moves, as a held thing does.
 const HAND_Y = ARM_L - ARM_W / 2;
@@ -77,13 +81,13 @@ const HELD = [
     (SEARCH_ARM[0] + SEARCH_ARM[1]) / 2,
     '0:52',
     'Search',
-    `<Node x="-40" y="-48" name="grip"><Node name="lens" id="0:53">${rect(26, 34, 12, 46, 6, fill('FF15173A'), ' rotation="-0.75"')}${ellipse(0, 0, 66, 66, fill('99E8F4FF') + stroke('FF15173A', 9))}</Node></Node>`,
+    `<Node x="-40" y="-48" name="grip"><Node name="lens" id="0:53">${D.markup.glint}${rect(26, 34, 12, 46, 6, fill('FF15173A'), ' rotation="-0.75"')}${ellipse(0, 0, 66, 66, fill('99E8F4FF') + stroke('FF15173A', 9))}</Node></Node>`,
   ),
   held(
     CALL_ARM,
     '0:56',
     'Call',
-    `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, 36, 66, 9, fill('FF15173A'))}${rect(0, 0, 26, 44, 4, fill('FF2A2E6B'))}</Node>`,
+    `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, 36, 66, 9, fill('FF15173A'))}${rect(0, 0, 26, 44, 4, fill('FF2A2E6B'))}</Node>${D.markup.waves}`,
   ),
 ].join('');
 const ARMS = `<Node x="${SHOULDER_L[0]}" y="${SHOULDER_L[1]}" name="armLeft" id="0:36">${arm()}</Node>
@@ -93,15 +97,7 @@ const ARMS = `<Node x="${SHOULDER_L[0]}" y="${SHOULDER_L[1]}" name="armLeft" id=
 const BADGE = [392, 92];
 const badge = (body) => body + ellipse(0, 0, 64, 64, fill(NAVY));
 const SIGNALS = {
-  thinkDots: group(
-    '0:40',
-    'Thinking dots',
-    372,
-    112,
-    ellipse(-14, 18, 13, 13, fill(NAVY)) +
-      ellipse(10, -6, 18, 18, fill(NAVY)) +
-      ellipse(40, -38, 25, 25, fill(NAVY)),
-  ),
+  thinkDots: group('0:40', 'Thinking dots', 372, 112, D.markup.dots),
   wait: group(
     '0:41',
     'Waiting',
@@ -168,7 +164,7 @@ const PROPS = {
     'Write',
     318,
     392,
-    `<Node rotation="-0.18" name="paper">${rect(0, 0, 74, 92, 6, fill(WHITE) + stroke('FFD9DCEF', 2))}${rect(-4, -22, 46, 5, 2, fill('FFC9CDE3'))}${rect(-8, -6, 38, 5, 2, fill('FFC9CDE3'))}${rect(-6, 10, 42, 5, 2, fill('FFC9CDE3'))}</Node>` +
+    `<Node rotation="-0.18" name="paper">${D.markup.paperLines}${rect(0, 0, 74, 92, 6, fill(WHITE) + stroke('FFD9DCEF', 2))}</Node>` +
       `<Node x="34" y="-40" rotation="0.6" name="pencil" id="0:51">${rect(0, 0, 11, 58, 3, fill('FFFFD43B'))}${rect(0, 33, 11, 9, 2, fill('FFF4A6A6'))}${line(
         [
           [-5, -29],
@@ -183,7 +179,7 @@ const PROPS = {
     'Code',
     252,
     372,
-    `<Node name="laptop" id="0:55">${rect(0, -6, 150, 92, 8, fill(NAVY))}${ellipse(0, -6, 16, 16, fill('FF2A2E6B'))}${rect(0, 44, 176, 12, 5, fill('FF2A2E6B'))}</Node>`,
+    `<Node name="laptop" id="0:55">${rect(0, -6, 150, 92, 8, fill(NAVY))}${ellipse(0, -6, 16, 16, fill('FF2A2E6B'))}${rect(0, 44, 176, 12, 5, fill('FF2A2E6B'))}</Node>${D.markup.tags}`,
   ),
 };
 
@@ -236,6 +232,7 @@ const TASK_REST = {
   '0:55 y': 0,
   '0:56 opacity': 0,
   '0:57 rotation': 0.32,
+  ...D.rest,
 };
 const K = 0.86;
 const RIG_REST = { '0:3 y': RIG[1], '0:3 rotation': 0, '0:3 scaleX': K, '0:3 scaleY': K };
@@ -449,29 +446,38 @@ const MOODS = [
     },
   ],
 ];
-// Task index: 0 none, 1 think (the thinking dots already say it), 2 write, 3 search, 4 code, 5 call.
+// Task index: 0 none, 1 think, 2 write, 3 search, 4 code, 5 call.
 const TASKS = [
   ['0:70', 'Sin tarea', 60, {}],
-  ['0:71', 'Pensar', 60, {}],
+  ['0:71', 'Pensar', 90, D.tracks.think('0:37', 114)],
   [
     '0:72',
     'Escribir',
-    40,
+    120,
     on('0:50', {
-      '0:51 rotation': [
-        [0, 0.45],
-        [10, 0.75],
-        [20, 0.45],
-        [30, 0.75],
-        [40, 0.45],
-      ],
-      '0:37 rotation': [
-        [0, R(-4)],
-        [10, R(-12)],
-        [20, R(-4)],
-        [30, R(-12)],
-        [40, R(-4)],
-      ],
+      ...D.tracks.write(),
+      '0:51 rotation': repeat(
+        [
+          [0, 0.45],
+          [10, 0.75],
+          [20, 0.45],
+          [30, 0.75],
+          [40, 0.45],
+        ],
+        40,
+        3,
+      ),
+      '0:37 rotation': repeat(
+        [
+          [0, R(-4)],
+          [10, R(-12)],
+          [20, R(-4)],
+          [30, R(-12)],
+          [40, R(-4)],
+        ],
+        40,
+        3,
+      ),
     }),
   ],
   [
@@ -479,6 +485,7 @@ const TASKS = [
     'Buscar',
     120,
     on('0:52', {
+      ...D.tracks.search(),
       '0:37 rotation': [
         [0, R(SEARCH_ARM[0])],
         [60, R(SEARCH_ARM[1])],
@@ -489,28 +496,41 @@ const TASKS = [
   [
     '0:74',
     'Programar',
-    30,
+    60,
     on('0:54', {
-      '0:55 y': [
-        [0, 0],
-        [15, 3],
-        [30, 0],
-      ],
+      ...D.tracks.code(),
+      '0:55 y': repeat(
+        [
+          [0, 0],
+          [15, 3],
+          [30, 0],
+        ],
+        30,
+        2,
+      ),
       ...arms(
-        [
-          [0, R(-40)],
-          [8, R(-46)],
-          [15, R(-40)],
-          [23, R(-46)],
-          [30, R(-40)],
-        ],
-        [
-          [0, R(36)],
-          [8, R(30)],
-          [15, R(36)],
-          [23, R(30)],
-          [30, R(36)],
-        ],
+        repeat(
+          [
+            [0, R(-40)],
+            [8, R(-46)],
+            [15, R(-40)],
+            [23, R(-46)],
+            [30, R(-40)],
+          ],
+          30,
+          2,
+        ),
+        repeat(
+          [
+            [0, R(36)],
+            [8, R(30)],
+            [15, R(36)],
+            [23, R(30)],
+            [30, R(36)],
+          ],
+          30,
+          2,
+        ),
       ),
     }),
   ],
@@ -519,6 +539,7 @@ const TASKS = [
     'Llamar',
     60,
     on('0:56', {
+      ...D.tracks.call(),
       '0:57 rotation': [
         [0, 0.26],
         [6, 0.38],
@@ -531,7 +552,7 @@ const TASKS = [
     }),
   ],
 ];
-// Reaction index: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief. Each plays once.
+// Reaction index: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief; 6 stretch, 7 look, 8 yawn (pastimes). Each plays once.
 const REACTIONS = [
   ['0:80', 'Quieto', 60, {}],
   [
@@ -633,6 +654,8 @@ const REACTIONS = [
     },
   ],
 ];
+// Pastimes while it rests: reactions 6, 7 and 8 (pastimes.mjs).
+REACTIONS.push(...pastimes({ R, k, up: 150, chin: 114 }));
 
 const when = (path, value) =>
   `<TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:100-${path}" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="${value}"/></TransitionViewModelCondition>`;

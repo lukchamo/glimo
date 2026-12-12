@@ -27,6 +27,7 @@ import {
   Tray,
 } from 'electron';
 import {
+  connectedElsewhere,
   findNode,
   type GlimoHooks,
   hasLegacy,
@@ -418,6 +419,14 @@ async function startOwnVitrina(): Promise<Vitrina> {
 const claudeConnected = () =>
   ownVitrina !== null && isConnected(readText(claudeSettings()), glimoDir(), ownVitrina.id);
 
+/** The app's ports: where its vitrina listens first, and the next nine. */
+const APP_PORTS = Array.from({ length: 10 }, (_, i) => LOCAL_PORT + i);
+
+/** Claude Code reports to a Glimo app on this computer, but not to this one's vitrina. */
+const claudeElsewhere = () =>
+  ownVitrina !== null &&
+  connectedElsewhere(readText(claudeSettings()), glimoDir(), ownVitrina.id, APP_PORTS);
+
 /** The hook of the first betas, which the runner replaces. */
 async function legacyConnected(): Promise<boolean> {
   try {
@@ -734,7 +743,9 @@ if (hookAt !== -1) {
       // Already connected, or still on the hook of the first betas: bring everything up to
       // date (the runner, its moments, the vitrina's port). It writes only what changed,
       // and never a file it cannot read.
-      if (own && (claudeConnected() || (await legacyConnected()))) {
+      // Also when the runner reports to another identity of the app's own vitrina: without
+      // this, Claude Code would talk to an address nobody answers.
+      if (own && (claudeConnected() || claudeElsewhere() || (await legacyConnected()))) {
         void connectClaude(false, { quiet: true });
       }
       // Opening Glimo opens its window: the character, who is connected, the room.

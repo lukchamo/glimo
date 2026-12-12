@@ -15,10 +15,14 @@ The state machine reads three view model numbers. `RiveCharacter.tsx` writes the
   Each state keys the pose and its signal (dots, "!", no entry, check, battery, "zz"),
   so a state never rests on colour alone.
 - `task`: 0 none, 1 think, 2 write, 3 search, 4 code, 5 call. The props: paper and pencil,
-  magnifier, laptop, phone. Think shows nothing extra: the thinking dots already say it.
+  magnifier, laptop, phone. Each adds a small detail (task-details.mjs): think taps the chin
+  while the dots come one by one, write fills the lines on the paper, search sweeps the lens
+  and catches a glint, code sends up </> tags, call sends out sound waves.
 - Arms: drawn in the builder (the drawing had them fused to the body) and hung from the
   shoulders, so every state, task and reaction can move them.
-- `reaction`: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief. Each plays once and returns to rest;
+- `reaction`: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief, and the pastimes (pastimes.mjs) the
+  floating character plays now and then while it rests: 6 stretch, 7 look around, 8 yawn.
+  Each plays once and returns to rest;
   the component puts the number back to 0 after 250 ms, ready for the next one.
 
 A fourth layer blinks on its own. Reduced motion and `data-glim-motion="off"` pause the player.

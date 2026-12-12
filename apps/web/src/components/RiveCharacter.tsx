@@ -25,14 +25,25 @@ const MOODS: readonly GlimState[] = [
   'sleeping',
 ];
 const TASKS: readonly (GlimTask | null)[] = [null, 'think', 'write', 'search', 'code', 'call'];
-const REACTIONS: readonly (Reaction | null)[] = [null, 'nod', 'cheer', 'talk', 'tool', 'relief'];
+/** What it does now and then while it rests (apps/web/rive/pastimes.mjs): only Rive draws them. */
+export type Pastime = 'stretch' | 'look' | 'yawn';
+export const PASTIMES: readonly Pastime[] = ['stretch', 'look', 'yawn'];
+const REACTIONS: readonly (Reaction | Pastime | null)[] = [
+  null,
+  'nod',
+  'cheer',
+  'talk',
+  'tool',
+  'relief',
+  ...PASTIMES,
+];
 /** A reaction plays once: the number goes back to 0 after this long, ready for the next one. */
 const REACTION_RESET_MS = 250;
 
 export const moodOf = (state: GlimState): number => Math.max(0, MOODS.indexOf(state));
 export const taskIndex = (task: GlimTask | null | undefined): number =>
   Math.max(0, TASKS.indexOf(task ?? null));
-export const reactionIndex = (reaction: Reaction | null | undefined): number =>
+export const reactionIndex = (reaction: Reaction | Pastime | null | undefined): number =>
   Math.max(0, REACTIONS.indexOf(reaction ?? null));
 
 const writeTo = (player: Rive | null, name: string, value: number) => {
@@ -94,7 +105,7 @@ export function RiveCharacter({
   state: GlimState;
   task?: GlimTask | null;
   /** A new id plays the reaction again. */
-  reaction?: { kind: Reaction; id: number };
+  reaction?: { kind: Reaction | Pastime; id: number };
   size: number;
   alive?: boolean;
   label?: string;

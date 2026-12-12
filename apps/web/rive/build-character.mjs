@@ -5,6 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import { pastimes } from './pastimes.mjs';
+import { repeat, taskDetails } from './task-details.mjs';
 
 const C = (await import(url.pathToFileURL(path.resolve(process.argv[2])).href)).default;
 const src = fs.readFileSync(process.argv[3], 'utf8');
@@ -77,17 +79,12 @@ const SIGNAL_SCALE = {
 };
 
 // Signals: what the state says besides the pose (never colour alone).
+// The small details each task adds (task-details.mjs). R is read when a task is built.
+const D = taskDetails({ rect, ellipse, line, fill, stroke, R: (d) => R(d), NAVY, WHITE });
 const BADGE = C.badge;
 const badge = (body) => body + ellipse(0, 0, 64, 64, fill(NAVY));
 const SIGNALS = {
-  thinkDots: group(
-    '0:40',
-    'Thinking dots',
-    ...C.thinkDots,
-    ellipse(-14, 18, 13, 13, fill(NAVY)) +
-      ellipse(10, -6, 18, 18, fill(NAVY)) +
-      ellipse(40, -38, 25, 25, fill(NAVY)),
-  ),
+  thinkDots: group('0:40', 'Thinking dots', ...C.thinkDots, D.markup.dots),
   wait: group(
     '0:41',
     'Waiting',
@@ -207,14 +204,14 @@ const HELD = {
       mean(POSE.search),
       '0:52',
       'Search',
-      `<Node x="-40" y="-48" name="grip"><Node name="lens" id="0:53">${rect(26, 34, 12, 46, 6, fill(NAVY), ' rotation="-0.75"')}${ellipse(0, 0, 66, 66, fill('99E8F4FF') + stroke(NAVY, 9))}</Node></Node>`,
+      `<Node x="-40" y="-48" name="grip"><Node name="lens" id="0:53">${D.markup.glint}${rect(26, 34, 12, 46, 6, fill(NAVY), ' rotation="-0.75"')}${ellipse(0, 0, 66, 66, fill('99E8F4FF') + stroke(NAVY, 9))}</Node></Node>`,
     ),
     held(
       'armRight',
       POSE.call,
       '0:56',
       'Call',
-      `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, 36, 66, 9, fill(NAVY))}${rect(0, 0, 26, 44, 4, fill('FF2A2E6B'))}</Node>`,
+      `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, 36, 66, 9, fill(NAVY))}${rect(0, 0, 26, 44, 4, fill('FF2A2E6B'))}</Node>${D.markup.waves}`,
     ),
   ],
 };
@@ -249,13 +246,13 @@ const PROPS = {
     '0:50',
     'Write',
     ...WRITE_AT,
-    `<Node rotation="-0.18" name="paper">${rect(0, 0, 74, 92, 6, fill(WHITE) + stroke('FFD9DCEF', 2))}${rect(-4, -22, 46, 5, 2, fill('FFC9CDE3'))}${rect(-8, -6, 38, 5, 2, fill('FFC9CDE3'))}${rect(-6, 10, 42, 5, 2, fill('FFC9CDE3'))}</Node>`,
+    `<Node rotation="-0.18" name="paper">${D.markup.paperLines}${rect(0, 0, 74, 92, 6, fill(WHITE) + stroke('FFD9DCEF', 2))}</Node>`,
   ),
   code: group(
     '0:54',
     'Code',
     ...CODE_AT,
-    `<Node name="laptop" id="0:55">${rect(0, -6, 150, 92, 8, fill(NAVY))}${ellipse(0, -6, 16, 16, fill('FF2A2E6B'))}${rect(0, 44, 176, 12, 5, fill('FF2A2E6B'))}</Node>`,
+    `<Node name="laptop" id="0:55">${rect(0, -6, 150, 92, 8, fill(NAVY))}${ellipse(0, -6, 16, 16, fill('FF2A2E6B'))}${rect(0, 44, 176, 12, 5, fill('FF2A2E6B'))}</Node>${D.markup.tags}`,
   ),
 };
 
@@ -314,6 +311,7 @@ const TASK_REST = {
   '0:58 scaleY': HELD_SCALE,
   '0:36 scaleY': 1,
   '0:37 scaleY': 1,
+  ...D.rest,
 };
 const K = C.k;
 const RIG_REST = { '0:3 y': RIG[1], '0:3 rotation': 0, '0:3 scaleX': K, '0:3 scaleY': K };
@@ -529,33 +527,42 @@ const MOODS = [
     },
   ],
 ];
-// Task index: 0 none, 1 think (the thinking dots already say it), 2 write, 3 search, 4 code, 5 call.
+// Task index: 0 none, 1 think, 2 write, 3 search, 4 code, 5 call.
 const TASKS = [
   ['0:70', 'Sin tarea', 60, {}],
-  ['0:71', 'Pensar', 60, {}],
+  ['0:71', 'Pensar', 90, D.tracks.think('0:37', POSE.think[0])],
   [
     '0:72',
     'Escribir',
-    40,
+    120,
     on('0:50', {
+      ...D.tracks.write(),
       '0:58 opacity': [[0, 1]],
       '0:58 scaleY': [[0, +(HELD_SCALE / POSE.reach).toFixed(4)]],
       ...reaching,
       '0:36 rotation': hold(POSE.writeLeft),
-      '0:51 rotation': [
-        [0, 0.45],
-        [10, 0.75],
-        [20, 0.45],
-        [30, 0.75],
-        [40, 0.45],
-      ],
-      '0:37 rotation': [
-        [0, R(POSE.write[0])],
-        [10, R(POSE.write[1])],
-        [20, R(POSE.write[0])],
-        [30, R(POSE.write[1])],
-        [40, R(POSE.write[0])],
-      ],
+      '0:51 rotation': repeat(
+        [
+          [0, 0.45],
+          [10, 0.75],
+          [20, 0.45],
+          [30, 0.75],
+          [40, 0.45],
+        ],
+        40,
+        3,
+      ),
+      '0:37 rotation': repeat(
+        [
+          [0, R(POSE.write[0])],
+          [10, R(POSE.write[1])],
+          [20, R(POSE.write[0])],
+          [30, R(POSE.write[1])],
+          [40, R(POSE.write[0])],
+        ],
+        40,
+        3,
+      ),
     }),
   ],
   [
@@ -563,35 +570,49 @@ const TASKS = [
     'Buscar',
     120,
     on('0:52', {
+      ...D.tracks.search(),
       '0:37 rotation': swing(120, ...POSE.search),
     }),
   ],
   [
     '0:74',
     'Programar',
-    30,
+    60,
     on('0:54', {
       ...reaching,
-      '0:55 y': [
-        [0, 0],
-        [15, 3],
-        [30, 0],
-      ],
+      ...D.tracks.code(),
+      '0:55 y': repeat(
+        [
+          [0, 0],
+          [15, 3],
+          [30, 0],
+        ],
+        30,
+        2,
+      ),
       ...arms(
-        [
-          [0, R(POSE.codeLeft[0])],
-          [8, R(POSE.codeLeft[1])],
-          [15, R(POSE.codeLeft[0])],
-          [23, R(POSE.codeLeft[1])],
-          [30, R(POSE.codeLeft[0])],
-        ],
-        [
-          [0, R(POSE.codeRight[0])],
-          [8, R(POSE.codeRight[1])],
-          [15, R(POSE.codeRight[0])],
-          [23, R(POSE.codeRight[1])],
-          [30, R(POSE.codeRight[0])],
-        ],
+        repeat(
+          [
+            [0, R(POSE.codeLeft[0])],
+            [8, R(POSE.codeLeft[1])],
+            [15, R(POSE.codeLeft[0])],
+            [23, R(POSE.codeLeft[1])],
+            [30, R(POSE.codeLeft[0])],
+          ],
+          30,
+          2,
+        ),
+        repeat(
+          [
+            [0, R(POSE.codeRight[0])],
+            [8, R(POSE.codeRight[1])],
+            [15, R(POSE.codeRight[0])],
+            [23, R(POSE.codeRight[1])],
+            [30, R(POSE.codeRight[0])],
+          ],
+          30,
+          2,
+        ),
       ),
     }),
   ],
@@ -600,6 +621,7 @@ const TASKS = [
     'Llamar',
     60,
     on('0:56', {
+      ...D.tracks.call(),
       '0:57 rotation': [
         [0, 0.26],
         [6, 0.38],
@@ -612,7 +634,7 @@ const TASKS = [
     }),
   ],
 ];
-// Reaction index: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief. Each plays once.
+// Reaction index: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief; 6 stretch, 7 look, 8 yawn (pastimes). Each plays once.
 const REACTIONS = [
   ['0:80', 'Quieto', 60, {}],
   [
@@ -714,6 +736,8 @@ const REACTIONS = [
     },
   ],
 ];
+// Pastimes while it rests: reactions 6, 7 and 8 (pastimes.mjs).
+REACTIONS.push(...pastimes({ R, k, up: POSE.cheer[0], chin: POSE.think[0] }));
 
 const when = (path, value) =>
   `<TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:100-${path}" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="${value}"/></TransitionViewModelCondition>`;
