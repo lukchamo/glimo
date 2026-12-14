@@ -6,7 +6,7 @@
 // On the desktop, when you are away from your AI, it calls you itself: it comes to the
 // front, hops to get your attention every few seconds, and the bubble waits for you.
 
-import { type Reaction, taskFromStatus } from '@glimo/glim';
+import { type Reaction, reactionBetween, taskFromStatus } from '@glimo/glim';
 import type { GlimoStatus } from '@glimo/spec';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { Character as Pick } from '../lib/characters';
@@ -63,6 +63,27 @@ const STROLL_MS = 1500;
 const isNews = (state: string): state is News['kind'] =>
   state === 'done' || state === 'waiting' || state === 'tired';
 
+/**
+ * Claude Code reports every tool it uses, sometimes every few seconds: the "new tool" gesture
+ * plays at most once in this long, so the character does not keep turning round.
+ */
+export const TOOL_GESTURE_GAP_MS = 15_000;
+
+/**
+ * The gesture a new status earns besides the news (which has its own): "relief" when it got
+ * unstuck, "tool" when it picked up a new kind of tool and the last one was long enough ago.
+ */
+export function quietGesture(
+  before: GlimoStatus | undefined,
+  now: GlimoStatus,
+  sinceLastTool: number,
+): 'tool' | 'relief' | null {
+  const kind = reactionBetween(before, now);
+  if (kind === 'relief') return kind;
+  if (kind === 'tool' && sinceLastTool >= TOOL_GESTURE_GAP_MS) return kind;
+  return null;
+}
+
 export function FloatStage({
   agent,
   avatar,
@@ -111,6 +132,7 @@ export function FloatStage({
   // sees is not news: opening the window should not announce something that happened an hour
   // ago. Being out of usage is the exception: it is still true, so it always says so.
   // The effect runs once per new status (`key`) and reads the rest from `latest`.
+  const lastTool = useRef(Number.NEGATIVE_INFINITY);
   const latest = useRef({ agent, copy });
   latest.current = { agent, copy };
   const key = agent ? `${agent.agent.id}|${agent.state}|${agent.updatedAt}` : '';
@@ -118,10 +140,21 @@ export function FloatStage({
     const { agent: now, copy: text } = latest.current;
     const before = previous.current;
     previous.current = now;
-    if (!now || !isNews(now.state)) return setNews(null);
+    // Getting unstuck, or picking up a new kind of tool: a gesture on top, as in the room.
+    // News brings its own (cheer, talk) and wins.
+    const gesture = now ? quietGesture(before, now, Date.now() - lastTool.current) : null;
+    const playGesture = () => {
+      if (!gesture) return;
+      if (gesture === 'tool') lastTool.current = Date.now();
+      setReaction({ kind: gesture, id: Date.now() });
+    };
+    if (!now || !isNews(now.state)) {
+      setNews(null);
+      return playGesture();
+    }
     const kind = now.state;
     const same = before && before.agent.id === now.agent.id && before.state === kind;
-    if (same || (!before && kind !== 'tired')) return;
+    if (same || (!before && kind !== 'tired')) return playGesture();
     const fallback = {
       done: text.float.done,
       waiting: text.float.needsYou,

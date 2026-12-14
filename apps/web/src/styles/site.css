@@ -1545,7 +1545,10 @@ input[type="range"] {
 }
 .float__bubble {
   position: relative;
-  max-width: 196px;
+  /* Grows with the text: a `say` or a question is at most 120 characters (spec), so it
+     always fits in the room above the character. Never cut it: a question cut short is
+     one the person cannot answer. */
+  max-width: 240px;
   margin: 0 0 8px;
   padding: 8px 12px;
   border-radius: 14px;
@@ -1554,11 +1557,8 @@ input[type="range"] {
   font-size: 14px;
   line-height: 1.3;
   text-align: center;
+  overflow-wrap: anywhere;
   box-shadow: 0 4px 14px rgb(21 23 58 / 0.16);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 /* The tail points down at the character. */
 .float__bubble::after {
