@@ -18,7 +18,7 @@ export const RIVE_ART: Partial<Record<Character, RiveArt>> = {
   buddy: {
     src: '/rive/buddy.riv',
     still: '/rive/buddy.svg',
-    box: { left: 23.25, top: 14.06, width: 52.7, height: 84.3 },
+    box: { left: 27.27, top: 14.91, width: 45.32, height: 81.35 },
   },
   star: {
     src: '/rive/estrella.riv',

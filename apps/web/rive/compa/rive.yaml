@@ -1,0 +1,8 @@
+name: Compa (Glimo)
+logs:
+  file: build/rive.log
+  problems: build/problems.log
+push:
+  projectId: 2095633
+  fileId: 2793288
+main: "Compa"

@@ -3,11 +3,12 @@
 A trial of the Rive engine for one character, "Buddy" ("Compa"), to show Luis.
 Not part of the product rules yet: it adds a dependency and a JavaScript render loop.
 
-- `buddy.svg`: the drawing (from Recraft, free plan, not for commercial use), cleaned.
-- `buddy.converted.rml`: `rive svg buddy.svg --out=buddy.converted.rml --artboard=Sentado --size=500x500`.
-- `build-buddy.mjs`: regroups the parts with pivots and writes the animations and the
-  state machine: `node build-buddy.mjs buddy.converted.rml <project>/scene.rml`.
-- `../public/rive/buddy.riv`: `rive <project> --publish` (watermarked on the free plan).
+- `compa/scene.rml`: source of `buddy.riv`, edited directly and published locally with
+  `rive . --publish`, which writes `compa/build/Compa (Glimo).riv`: copy it over `buddy.riv`.
+- `buddy.converted.rml` and `build-buddy.mjs`: used to make the first version from the
+  original SVG drawing. That drawing is from Recraft (free plan, not for commercial use), and
+  `compa/scene.rml` still comes from it.
+- `../public/rive/buddy.riv`: the locally published file (watermarked on the free plan).
 
 The state machine reads three view model numbers. `RiveCharacter.tsx` writes them.
 
