@@ -176,3 +176,35 @@ describe('the hook of the first betas', () => {
     expect(isConnected(settingsText(place), place.glimoDir, 'vlocal')).toBe(true);
   });
 });
+
+describe('connecting Codex', () => {
+  it('uses the same runner, told it is Codex, in its own hooks file', () => {
+    const claude = sandbox();
+    const codex: Place = {
+      ...claude,
+      app: 'codex',
+      settingsFile: join(claude.settingsFile, '..', '..', '.codex', 'hooks.json'),
+    };
+    expect(setConnected(codex, hooks)).toBe(true);
+    const command: string = read(codex.settingsFile).hooks.Stop[0].hooks[0].command;
+    expect(command).toContain(runnerPath(codex.glimoDir));
+    expect(command).toMatch(/--codex"$/);
+    expect(isConnected(settingsText(codex), codex.glimoDir, 'vlocal')).toBe(true);
+    expect(existsSync(claude.settingsFile)).toBe(false);
+  });
+
+  it('leaves the runner for the other AI when one is taken out', () => {
+    const claude = sandbox();
+    const codex: Place = {
+      ...claude,
+      app: 'codex',
+      settingsFile: join(claude.settingsFile, '..', '..', '.codex', 'hooks.json'),
+    };
+    setConnected(claude, hooks);
+    setConnected(codex, hooks);
+    expect(setConnected({ ...codex, runnerShared: true }, hooks, true)).toBe(true);
+    expect(read(codex.settingsFile)).toEqual({});
+    expect(existsSync(runnerPath(claude.glimoDir))).toBe(true);
+    expect(isConnected(settingsText(claude), claude.glimoDir, 'vlocal')).toBe(true);
+  });
+});

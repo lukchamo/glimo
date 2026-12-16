@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Glimo hook runner: a Claude Code session shows up on your vitrina as a living glim,
-// with no help from the model.
+// with no help from the model. Codex runs it too, with --codex: its hooks have the same
+// names and almost the same fields.
 //
 // "glimo hooks install" copies this file to .glimo/hook.mjs and registers it in Claude
 // Code's settings. Claude Code then runs `node .glimo/hook.mjs` on its hook events, with
@@ -59,6 +60,12 @@ const BORN = Math.round(performance.timeOrigin * 1000);
  * "waiting for you" with "working".
  */
 const HEAD_START = 150_000;
+/**
+ * Codex runs SessionStart with the first prompt, not when the session opens, so both hooks
+ * start at once and either may be born first. The start counts as two seconds older: the
+ * prompt is always the later word.
+ */
+const CODEX_START_LAG = 2_000_000;
 /** These tools need an answer that only the terminal can collect. */
 const NEEDS_THE_TERMINAL = new Set(['AskUserQuestion', 'ExitPlanMode']);
 
@@ -121,6 +128,8 @@ const PHRASES = {
     permission: 'Needs your permission',
     input: 'Needs your input',
     stop: 'Finished its turn',
+    stopped: 'Stopped before finishing',
+    stoppedNo: 'Stopped after your no',
     limit: 'Out of usage until the limit resets',
     resume: 'The limit reset: back to work',
     auth: 'Needs you to sign in again',
@@ -145,6 +154,8 @@ const PHRASES = {
     permission: 'Necesito tu permiso',
     input: 'Necesito un dato tuyo',
     stop: 'Terminé, te toca',
+    stopped: 'Me detuve antes de terminar',
+    stoppedNo: 'Me detuve porque dijiste que no',
     limit: 'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
     resume: 'Se reinició tu límite: sigo trabajando',
     auth: 'Necesito que vuelvas a iniciar sesión',
@@ -165,14 +176,14 @@ export const phrasesFor = (locale) => PHRASES[locale] ?? PHRASES.en;
  * reading, searching and the web → magnifier, a new file → pencil, a helper → phone.
  */
 const TOOL_KINDS = [
-  [/^(Edit|MultiEdit|NotebookEdit)$/, 'edit', 'code-editor'],
+  [/^(Edit|MultiEdit|NotebookEdit|apply_patch)$/, 'edit', 'code-editor'],
   [/^Write$/, 'edit', 'file-writer'],
-  [/^(Bash|PowerShell|Monitor|BashOutput|KillShell)$/, 'run', 'terminal'],
+  [/^(Bash|PowerShell|Monitor|BashOutput|KillShell|exec_command|shell)$/, 'run', 'terminal'],
   [/^(Read|LS|NotebookRead)$/, 'read', 'file-reader'],
   [/^(Glob|Grep)$/, 'read', 'file-search'],
   [/^WebSearch$/, 'web', 'web-search'],
   [/^WebFetch$/, 'web', 'web-fetch'],
-  [/^(Agent|Task)$/, 'helper', 'subagent-call'],
+  [/^(Agent|Task|spawn_agent)$/, 'helper', 'subagent-call'],
 ];
 
 const mcpServer = (name) => /^mcp__(.+?)__/.exec(name)?.[1];
@@ -240,7 +251,7 @@ function detailFor(tool, toolInput, root) {
 /** The spec's limit for `say`. */
 const ASK_MAX = 120;
 /** Events that close a turn or start a new one: a question left before them is stale. */
-const ASK_ENDS = new Set(['Stop', 'UserPromptSubmit', 'SessionStart', 'SessionEnd']);
+const ASK_ENDS = new Set(['Stop', 'Interrupt', 'UserPromptSubmit', 'SessionStart', 'SessionEnd']);
 /** Only the end of the conversation file is read: the last turn is always there. */
 const TAIL_BYTES = 512 * 1024;
 /** Anything that looks like code, a path, an address or a secret never leaves this computer. */
@@ -344,7 +355,13 @@ export function closingQuestion(input, { readQuestions = false, root = '' } = {}
   }
   if (event !== 'Stop') return null;
   if (asked) return asked;
-  return readQuestions ? lastQuestion(transcriptTail(input.transcript_path) ?? []) : null;
+  if (!readQuestions) return null;
+  // Codex writes its transcript another way, but hands over the last message itself.
+  const said = input.last_assistant_message;
+  return (
+    lastQuestion(transcriptTail(input.transcript_path) ?? []) ??
+    (typeof said === 'string' ? questionIn(said) : null)
+  );
 }
 
 // ---------- event → status ----------
@@ -409,6 +426,15 @@ export function statusFor(input, { detail = false, root = '', locale = 'en' } = 
     }
     case 'Stop':
       return { state: 'done', reason: 'completed', say: say.stop };
+    // The turn was cut short (Esc, a "no" that ends it, a rewind, or the service). Stop does
+    // not run then, so without this the glim kept working forever. It did not finish: it
+    // rests and waits for you.
+    case 'Interrupt':
+      return {
+        state: 'idle',
+        reason: 'idle',
+        say: input.reason === 'permission_denied' ? say.stoppedNo : say.stopped,
+      };
     case 'StopFailure':
       if (input.error === 'rate_limit') {
         return { state: 'tired', reason: 'rate-limited', say: say.limit };
@@ -424,9 +450,10 @@ export function statusFor(input, { detail = false, root = '', locale = 'en' } = 
   }
 }
 
-/** Who this session is on the vitrina: one glim per Claude Code session. */
+/** Who this session is on the vitrina: one glim per Claude Code (or Codex) session. */
 export function agentFor(input, settings = {}, env = process.env) {
-  const root = env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
+  const codex = settings.app === 'codex';
+  const root = (!codex && env.CLAUDE_PROJECT_DIR) || input.cwd || process.cwd();
   const folder =
     String(root)
       .split(/[\\/]+/)
@@ -435,8 +462,8 @@ export function agentFor(input, settings = {}, env = process.env) {
   const project = slug(folder).slice(0, 48).replace(/-+$/, '') || 'project';
   const session = slug(input.session_id).replace(/-/g, '').slice(0, 4) || '0000';
   return {
-    id: `cc-${project}-${session}`,
-    name: clip(settings.name, 40) || clip(`Claude · ${folder}`, 40),
+    id: `${codex ? 'cx' : 'cc'}-${project}-${session}`,
+    name: clip(settings.name, 40) || clip(`${codex ? 'Codex' : 'Claude'} · ${folder}`, 40),
   };
 }
 
@@ -909,7 +936,7 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
 
 export async function run(input, settings, env = process.env) {
   const event = input.hook_event_name;
-  const root = env.CLAUDE_PROJECT_DIR || input.cwd || '';
+  const root = (settings.app !== 'codex' && env.CLAUDE_PROJECT_DIR) || input.cwd || '';
   const options = { detail: settings.detail, root, locale: settings.locale };
   const question = closingQuestion(input, { readQuestions: settings.readQuestions, root });
   const status = question
@@ -920,7 +947,8 @@ export async function run(input, settings, env = process.env) {
   const dir = openSession(settings, input);
   const agent = remembered(dir, agentFor(input, settings, env), Boolean(clip(settings.name, 40)));
   const ctx = { dir, api: connect(settings), agent, say: phrasesFor(settings.locale) };
-  const key = BORN + (event === 'PermissionRequest' ? HEAD_START : 0);
+  const lag = settings.app === 'codex' && event === 'SessionStart' ? CODEX_START_LAG : 0;
+  const key = BORN + (event === 'PermissionRequest' ? HEAD_START : 0) - lag;
   if (status.remove) return leave(ctx, key);
 
   // Subagents fire the same hooks with the same session id: `agent_id` tells them apart.
@@ -980,6 +1008,11 @@ async function main() {
   try {
     const settings = loadSettings();
     if (!settings.id || !settings.key) return;
+    if (process.argv.includes('--codex')) {
+      settings.app = 'codex';
+      // Answering from the vitrina is for Claude Code: Codex does not wait for this hook.
+      settings.approve = false;
+    }
     const input = JSON.parse(await readStdin());
     if (!input || typeof input !== 'object') return;
     if (input.hook_event_name === 'PermissionRequest' && settings.approve) {

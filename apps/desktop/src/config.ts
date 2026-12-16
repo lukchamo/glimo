@@ -8,6 +8,10 @@ import { dirname, join, resolve } from 'node:path';
 export const AVATARS = ['person', 'glim', 'star', 'lighthouse', 'buddy'] as const;
 export type Avatar = (typeof AVATARS)[number];
 
+/** The AIs Glimo listens to. Each one has its own character on the screen. */
+export const AIS = ['claude', 'codex'] as const;
+export type Ai = (typeof AIS)[number];
+
 /** How big the person wants the character: a share of its usual size. */
 export const SCALES = [0.75, 1, 1.25, 1.5] as const;
 export type Scale = (typeof SCALES)[number];
@@ -79,11 +83,19 @@ export interface Vitrina {
   id: string;
 }
 
-export interface Settings {
+/** One AI's character: which one, where the person left it, and whether it is on the screen. */
+export interface OnScreen {
   avatar: Avatar;
-  onTop: boolean;
-  /** Where the person left the window; null until they move it. */
+  /** Null until the person moves it. */
   position: { x: number; y: number } | null;
+  /** The person can take a character off the screen; its AI stays connected. */
+  shown: boolean;
+}
+
+export interface Settings {
+  /** Never the same character twice: see pickCharacter. */
+  characters: Record<Ai, OnScreen>;
+  onTop: boolean;
   /** Apps where the AI lives: when none is in front, the character calls you with its news. */
   watch: string[];
   /** Whether the welcome (connect Claude Code, or not now) was already shown. */
@@ -93,9 +105,11 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  avatar: 'person',
+  characters: {
+    claude: { avatar: 'person', position: null, shown: true },
+    codex: { avatar: 'star', position: null, shown: true },
+  },
   onTop: true,
-  position: null,
   watch: ['claude'],
   welcomed: false,
   scale: 1,
@@ -156,37 +170,109 @@ export function readVitrina(env: NodeJS.ProcessEnv, cwd: string): Vitrina | null
   return url && typeof id === 'string' && ID.test(id) ? { url, id } : null;
 }
 
-/** The page the window shows: the vitrina's float view, only the character. */
-export function floatUrl({ url, id }: Vitrina, avatar: Avatar): string {
+/**
+ * Another character for one AI. If the other AI has it, they trade: two AIs are never the
+ * same character, so you can tell who is talking.
+ */
+export function pickCharacter(
+  characters: Settings['characters'],
+  who: Ai,
+  avatar: Avatar,
+): Settings['characters'] {
+  const next = { claude: { ...characters.claude }, codex: { ...characters.codex } };
+  const before = next[who].avatar;
+  next[who].avatar = avatar;
+  for (const other of AIS) {
+    if (other !== who && next[other].avatar === avatar) next[other].avatar = before;
+  }
+  return next;
+}
+
+/**
+ * Whose characters are on the screen: one for each connected AI, less the ones the person
+ * took off. With nothing connected yet, Claude Code's waits there, asleep. `connected` is
+ * null for a project's vitrina, which has a single character for everything.
+ */
+export function onScreen(
+  characters: Settings['characters'],
+  connected: Record<Ai, boolean> | null,
+): Ai[] {
+  return slots(connected).filter((who) => characters[who].shown);
+}
+
+/** The characters there are to choose, on the screen or not. */
+export function slots(connected: Record<Ai, boolean> | null): Ai[] {
+  const on = AIS.filter((who) => connected?.[who]);
+  return on.length > 0 ? on : ['claude'];
+}
+
+/** Between two characters, so their bubbles (a little wider than them) do not touch. */
+const GAP = 24;
+
+/** The spot next to another character: on its left, or on its right when there is no room. */
+export function beside(
+  at: { x: number; y: number },
+  size: { width: number; height: number },
+  area: Box,
+): { x: number; y: number } {
+  const left = at.x - size.width - GAP;
+  return keepInside({ x: left >= area.x ? left : at.x + size.width + GAP, y: at.y }, size, area);
+}
+
+/**
+ * The page a character's window shows: the vitrina's float view, only the character. `who`
+ * keeps it to one AI's sessions.
+ */
+export function floatUrl({ url, id }: Vitrina, avatar: Avatar, who?: Ai): string {
   const page = new URL(`/v/${id}`, url);
   page.searchParams.set('float', '');
   page.searchParams.set('avatar', avatar);
+  if (who) page.searchParams.set('ai', who);
   return page.toString();
+}
+
+/** One saved character, keeping only what is valid. */
+function parseCharacter(value: unknown, fallback: OnScreen): OnScreen {
+  const raw = (value && typeof value === 'object' ? value : {}) as Partial<
+    Record<keyof OnScreen, unknown>
+  >;
+  const position = raw.position as { x?: unknown; y?: unknown } | null | undefined;
+  return {
+    avatar: AVATARS.find((avatar) => avatar === raw.avatar) ?? fallback.avatar,
+    position:
+      position && Number.isInteger(position.x) && Number.isInteger(position.y)
+        ? { x: position.x as number, y: position.y as number }
+        : null,
+    shown: typeof raw.shown === 'boolean' ? raw.shown : fallback.shown,
+  };
 }
 
 /** Saved settings, keeping only what is valid; anything else falls back to the default. */
 export function parseSettings(text: string | null): Settings {
-  if (!text) return DEFAULT_SETTINGS;
+  const defaults = structuredClone(DEFAULT_SETTINGS);
+  if (!text) return defaults;
   try {
-    const raw = JSON.parse(text) as Partial<Record<keyof Settings, unknown>>;
-    const position = raw.position as { x?: unknown; y?: unknown } | null | undefined;
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    const saved = (raw.characters ?? {}) as Partial<Record<Ai, unknown>>;
+    // Versions with a single character kept it at the top: it becomes Claude Code's.
+    const claude = parseCharacter(saved.claude ?? raw, defaults.characters.claude);
+    const codex = parseCharacter(saved.codex, defaults.characters.codex);
+    if (codex.avatar === claude.avatar) {
+      codex.avatar = AVATARS.find((avatar) => avatar !== claude.avatar) ?? codex.avatar;
+    }
     return {
-      avatar: AVATARS.find((avatar) => avatar === raw.avatar) ?? DEFAULT_SETTINGS.avatar,
-      onTop: typeof raw.onTop === 'boolean' ? raw.onTop : DEFAULT_SETTINGS.onTop,
-      position:
-        position && Number.isInteger(position.x) && Number.isInteger(position.y)
-          ? { x: position.x as number, y: position.y as number }
-          : null,
+      characters: { claude, codex },
+      onTop: typeof raw.onTop === 'boolean' ? raw.onTop : defaults.onTop,
       watch:
         Array.isArray(raw.watch) &&
         raw.watch.length > 0 &&
         raw.watch.every((app) => typeof app === 'string' && app.trim() !== '')
           ? (raw.watch as string[])
-          : DEFAULT_SETTINGS.watch,
+          : defaults.watch,
       welcomed: raw.welcomed === true,
-      scale: SCALES.find((scale) => scale === raw.scale) ?? DEFAULT_SETTINGS.scale,
+      scale: SCALES.find((scale) => scale === raw.scale) ?? defaults.scale,
     };
   } catch {
-    return DEFAULT_SETTINGS;
+    return defaults;
   }
 }

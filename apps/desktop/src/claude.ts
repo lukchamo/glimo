@@ -15,6 +15,7 @@ type Settings = Record<string, unknown>;
 /** The CLI's own way of handling its hooks (packages/cli/bin/hooks.mjs), as the app uses it. */
 export interface GlimoHooks {
   hookEntries(runner: string, options?: { launcher?: string[] }): Settings;
+  codexEntries(runner: string, options?: { launcher?: string[] }): Settings;
   mergeHooks(settings: Settings, entries: Settings): Settings;
   withoutOurs(settings: Settings): Settings;
   withoutLegacy(settings: Settings): Settings;
@@ -27,8 +28,12 @@ export interface Place {
   glimoDir: string;
   /** The runner as shipped with the app (resources/hook/claude-hook.mjs). */
   runnerSource: string;
-  /** Claude Code's personal settings. */
+  /** Claude Code's personal settings, or Codex's hooks.json. */
   settingsFile: string;
+  /** Whose settings these are. Claude Code when left out. */
+  app?: 'claude' | 'codex';
+  /** Another AI still runs the runner: taking this one out leaves it in place. */
+  runnerShared?: boolean;
   /** The vitrina inside the app. */
   vitrina: { url: string; id: string; key: string };
   locale: 'en' | 'es';
@@ -130,7 +135,7 @@ export function setConnected(place: Place, hooks: GlimoHooks, remove = false): b
     if (existsSync(place.settingsFile) && next !== before) {
       writeFileSync(place.settingsFile, next);
     }
-    if (ours) {
+    if (ours && !place.runnerShared) {
       for (const name of ['hook.mjs', 'hook.json']) {
         rmSync(join(place.glimoDir, name), { force: true });
       }
@@ -146,7 +151,10 @@ export function setConnected(place: Place, hooks: GlimoHooks, remove = false): b
     `${JSON.stringify(runnerOptions(place), null, 2)}\n`,
     0o600,
   );
-  const entries = hooks.hookEntries(runnerPath(place.glimoDir), { launcher: place.launcher });
+  const entries = (place.app === 'codex' ? hooks.codexEntries : hooks.hookEntries)(
+    runnerPath(place.glimoDir),
+    { launcher: place.launcher },
+  );
   const next = `${JSON.stringify(hooks.mergeHooks(settings, entries), null, 2)}\n`;
   if (!existsSync(place.settingsFile) || next !== before) {
     mkdirSync(dirname(place.settingsFile), { recursive: true });

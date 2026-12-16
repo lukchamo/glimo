@@ -3,11 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  beside,
   DEFAULT_SETTINGS,
   floatUrl,
   frameFor,
   keepInside,
+  onScreen,
   parseSettings,
+  pickCharacter,
   projectVitrina,
   readVitrina,
   roomOf,
@@ -54,6 +57,9 @@ describe('floatUrl', () => {
     expect(floatUrl({ url: 'http://localhost:8787', id: ID }, 'star')).toBe(
       `http://localhost:8787/v/${ID}?float=&avatar=star`,
     );
+    expect(floatUrl({ url: 'http://localhost:8787', id: ID }, 'star', 'codex')).toBe(
+      `http://localhost:8787/v/${ID}?float=&avatar=star&ai=codex`,
+    );
   });
 });
 
@@ -63,7 +69,10 @@ describe('parseSettings', () => {
     expect(parseSettings('not json')).toEqual(DEFAULT_SETTINGS);
     expect(
       parseSettings(JSON.stringify({ avatar: 'star', onTop: false, position: { x: 10, y: 20 } })),
-    ).toEqual({ ...DEFAULT_SETTINGS, avatar: 'star', onTop: false, position: { x: 10, y: 20 } });
+    ).toMatchObject({
+      onTop: false,
+      characters: { claude: { avatar: 'star', position: { x: 10, y: 20 }, shown: true } },
+    });
     expect(parseSettings(JSON.stringify({ watch: ['Code', 'claude'] })).watch).toEqual([
       'Code',
       'claude',
@@ -73,6 +82,48 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify({ avatar: 'dragon', position: { x: 'a' } }))).toEqual(
       DEFAULT_SETTINGS,
     );
+  });
+});
+
+describe('a character for each AI', () => {
+  it('keeps the one character of older versions for Claude Code, and gives Codex another', () => {
+    for (const avatar of ['person', 'star', 'glim']) {
+      const { claude, codex } = parseSettings(JSON.stringify({ avatar })).characters;
+      expect(claude.avatar).toBe(avatar);
+      expect(codex.avatar).not.toBe(avatar);
+    }
+  });
+
+  it('remembers each one on its own', () => {
+    const settings = parseSettings(null);
+    settings.characters.codex = { avatar: 'buddy', position: { x: 5, y: 6 }, shown: false };
+    expect(parseSettings(JSON.stringify(settings))).toEqual(settings);
+    expect(DEFAULT_SETTINGS.characters.codex.shown).toBe(true);
+  });
+
+  it('never gives two AIs the same character: they trade', () => {
+    const { characters } = parseSettings(null);
+    const next = pickCharacter(characters, 'codex', 'person');
+    expect([next.claude.avatar, next.codex.avatar]).toEqual(['star', 'person']);
+    expect(pickCharacter(characters, 'codex', 'buddy').claude.avatar).toBe('person');
+    expect(characters.codex.avatar).toBe('star');
+  });
+
+  it('shows one for each connected AI, less the ones taken off the screen', () => {
+    const { characters } = parseSettings(null);
+    expect(onScreen(characters, { claude: true, codex: true })).toEqual(['claude', 'codex']);
+    expect(onScreen(characters, { claude: false, codex: true })).toEqual(['codex']);
+    expect(onScreen(characters, { claude: false, codex: false })).toEqual(['claude']);
+    expect(onScreen(characters, null)).toEqual(['claude']);
+    characters.claude.shown = false;
+    expect(onScreen(characters, { claude: true, codex: true })).toEqual(['codex']);
+  });
+
+  it('puts the second one next to the first, on the side with room', () => {
+    const area = { x: 0, y: 0, width: 1920, height: 1040 };
+    const size = { width: 220, height: 280 };
+    expect(beside({ x: 1676, y: 736 }, size, area)).toEqual({ x: 1432, y: 736 });
+    expect(beside({ x: 100, y: 736 }, size, area)).toEqual({ x: 344, y: 736 });
   });
 });
 

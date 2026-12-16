@@ -44,6 +44,7 @@ const EVENTS = [
   'PermissionRequest',
   'Notification',
   'Stop',
+  'Interrupt',
   'StopFailure',
   'SessionEnd',
 ];
@@ -117,6 +118,18 @@ describe('event → status', () => {
         'Needs your input',
       ],
       [{ hook_event_name: 'Stop' }, 'done', 'completed', 'Finished its turn'],
+      [
+        { hook_event_name: 'Interrupt', source: 'user', reason: 'stop' },
+        'idle',
+        'idle',
+        'Stopped before finishing',
+      ],
+      [
+        { hook_event_name: 'Interrupt', source: 'user', reason: 'permission_denied' },
+        'idle',
+        'idle',
+        'Stopped after your no',
+      ],
       [
         { hook_event_name: 'StopFailure', error: 'rate_limit' },
         'tired',
@@ -313,9 +326,11 @@ describe('Claude Code settings', () => {
       const [handler] = groups[0].hooks;
       expect(handler).toMatchObject({ type: 'command', command: 'node', args: [runner] });
       expect(isOurs(handler)).toBe(true);
-      // Only the end of the session waits, to take the glim off the vitrina.
-      if (event === 'SessionEnd') expect(handler).toMatchObject({ timeout: 5 });
-      else expect(handler.async).toBe(true);
+      // Only the end of the session waits, to take the glim off the vitrina. Claude Code
+      // runs Interrupt in the foreground anyway, so it gets the same short timeout.
+      if (event === 'SessionEnd' || event === 'Interrupt') {
+        expect(handler).toMatchObject({ timeout: 5 });
+      } else expect(handler.async).toBe(true);
     }
     expect(entries.SessionStart[0].matcher).toBe('startup|resume|clear|fork');
     expect(entries.Notification[0].matcher).toContain('permission_prompt');
@@ -476,10 +491,10 @@ function vitrina() {
 }
 
 /** Runs a hook the way Claude Code does: `node <runner>` with the event on stdin. */
-function runHook(runner, input, env = {}) {
+function runHook(runner, input, env = {}, args = []) {
   return new Promise((resolve, reject) => {
     const started = Date.now();
-    const child = spawn(process.execPath, [runner], {
+    const child = spawn(process.execPath, [runner, ...args], {
       env: { PATH: process.env.PATH, ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -854,6 +869,43 @@ describe('the runner, end to end', () => {
   afterAll(() => {
     mock.stop();
     rmSync(sandbox, { recursive: true, force: true });
+  });
+
+  it('shows a Codex session as its own glim when run with --codex', async () => {
+    const result = await runHook(
+      runner,
+      {
+        session_id: session,
+        cwd: project,
+        hook_event_name: 'PreToolUse',
+        turn_id: 't1',
+        tool_name: 'apply_patch',
+        tool_input: { command: `*** ${SECRET}` },
+      },
+      { TMPDIR: temp, TEMP: temp, TMP: temp },
+      ['--codex'],
+    );
+    expect(result).toMatchObject({ code: 0, stdout: '', stderr: '' });
+    const [sent] = mock.requests;
+    expect(sent.body).toMatchObject({
+      agent: { id: `cx-storefront-${session.slice(0, 4)}`, name: 'Codex · storefront' },
+      state: 'working',
+      tools: ['code-editor'],
+    });
+    expect(JSON.stringify(sent.body)).not.toContain(SECRET);
+  });
+
+  it('keeps thinking when the session start of Codex is born after the prompt', async () => {
+    const codex = (hook_event_name) =>
+      runHook(
+        runner,
+        { session_id: session, cwd: project, hook_event_name, source: 'startup' },
+        { TMPDIR: temp, TEMP: temp, TMP: temp },
+        ['--codex'],
+      );
+    await codex('UserPromptSubmit');
+    await codex('SessionStart');
+    expect(mock.requests.map((sent) => sent.body.state)).toEqual(['thinking']);
   });
 
   it('posts the status with the key in the Authorization header, never in the URL', async () => {

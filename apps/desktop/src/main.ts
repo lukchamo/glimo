@@ -1,7 +1,8 @@
-// Glimo on the desktop: one small window with no frame and no background, always on top,
-// that shows your agent's glim and nothing else. It opens a vitrina's float view
-// (/v/:id?float), so it follows the same live data and costs no tokens. Drag the character
-// to move it; the tray icon has the rest.
+// Glimo on the desktop: a small window with no frame and no background, always on top, for
+// each connected AI (Claude Code, Codex), that shows its character and nothing else. It opens
+// a vitrina's float view (/v/:id?float), so it follows the same live data and costs no
+// tokens. Drag a character to move it, right-click it to take it off the screen; the tray
+// icon has the rest.
 //
 // Where the data comes from: a project's vitrina when the app is started from one (its
 // .glimo/config.json, or GLIMO_VITRINA); otherwise a vitrina inside the app (local.ts), fed
@@ -36,22 +37,29 @@ import {
   setConnected,
 } from './claude.js';
 import {
+  AIS,
+  type Ai,
   AVATARS,
   type Avatar,
+  beside,
   floatUrl,
   frameFor,
   keepInside,
+  onScreen,
   parseSettings,
+  pickCharacter,
   projectVitrina,
   roomOf,
   SCALES,
   type Scale,
   type Settings,
+  slots,
   type Vitrina,
   windowSize,
 } from './config.js';
-import { type Local, newLocal, parseLocal, startLocal } from './local.js';
+import { type Local, type LocalStatus, newLocal, parseLocal, startLocal } from './local.js';
 import { frontApp, isAway, watchFront } from './presence.js';
+import { openSessions, type Runner, seedStatuses } from './sessions.js';
 import { planStroll, STEP_MIN, STROLL_MS, strollAt } from './stroll.js';
 
 // Room for the character and, above it, the bubble with its news.
@@ -64,11 +72,15 @@ const RETRY_MS = 5000;
 /** Where the vitrina inside the app listens first (then the next nine ports). */
 const LOCAL_PORT = 47821;
 
+/** Product names: the same in every language. */
+const AI_NAME: Record<Ai, string> = { claude: 'Claude Code', codex: 'Codex' };
+
 const COPY = {
   en: {
     tooltip: 'Glimo (beta)',
     welcome: 'Glimo',
     connected: 'Connected to Claude Code',
+    connectedCodex: 'Connected to Codex',
     brokenSettings: 'I could not change your Claude Code settings',
     brokenSettingsDetail:
       'The file is not valid JSON, so I left it as it was. Fix it, then try again:',
@@ -82,6 +94,8 @@ const COPY = {
       lighthouse: 'Lighthouse',
       buddy: 'Buddy',
     },
+    shown: 'On the screen',
+    hide: 'Take it off the screen',
     onTop: 'Always on top',
     glimo: 'Open Glimo',
     open: 'Open the vitrina',
@@ -95,6 +109,7 @@ const COPY = {
     tooltip: 'Glimo (beta)',
     welcome: 'Glimo',
     connected: 'Conectado a Claude Code',
+    connectedCodex: 'Conectado a Codex',
     brokenSettings: 'No pude cambiar la configuración de Claude Code',
     brokenSettingsDetail:
       'El archivo no es JSON válido, así que lo dejé como estaba. Corrígelo y vuelve a intentarlo:',
@@ -108,6 +123,8 @@ const COPY = {
       lighthouse: 'Faro',
       buddy: 'Compa',
     },
+    shown: 'En pantalla',
+    hide: 'Quitar de la pantalla',
     onTop: 'Siempre encima',
     glimo: 'Abrir Glimo',
     open: 'Abrir la vitrina',
@@ -141,18 +158,35 @@ function saveSettings(settings: Settings): void {
   }
 }
 
-// ---------- the window ----------
+// ---------- the characters' windows ----------
+
+/** What is on the screen and everything needed to change it. */
+interface Stage {
+  vitrina: Vitrina;
+  settings: Settings;
+  /** The vitrina inside the app: a character for each AI. Otherwise, one for the project. */
+  own: boolean;
+  floats: Map<Ai, BrowserWindow>;
+  /** Whether the vitrina answered. */
+  onReach(reached: boolean): void;
+  /** Something was picked, here or in the tray: the windows, the tray and the page follow. */
+  changed(): void;
+}
 
 /**
  * The saved spot, kept whole on the screen it is on (a screen may have changed, or the
- * character grown); with none saved, the bottom right corner.
+ * character grown); with none saved, the bottom right corner, and Codex's next to Claude's.
  */
-function placeFor(settings: Settings): { x: number; y: number } {
+function placeFor(settings: Settings, who: Ai): { x: number; y: number } {
   const size = sizeOf(settings);
-  const saved = settings.position;
+  const saved = settings.characters[who].position;
   if (saved) {
     const area = screen.getDisplayMatching({ ...saved, ...size }).workArea;
     return keepInside(saved, size, area);
+  }
+  if (who !== 'claude') {
+    const first = placeFor(settings, 'claude');
+    return beside(first, size, screen.getDisplayMatching({ ...first, ...size }).workArea);
   }
   const area = screen.getPrimaryDisplay().workArea;
   return {
@@ -187,35 +221,41 @@ async function zoomTo(win: BrowserWindow, scale: Scale, fresh = false): Promise<
   if (before) await win.webContents.removeInsertedCSS(before);
 }
 
-/** The person picked another size: apply it and remember it, with where it ended up. */
-function resize(win: BrowserWindow, settings: Settings, scale: Scale): void {
-  const before = { ...boxAt(win, settings), ...sizeOf(settings) };
+/** The person picked another size: apply it to every character, and remember it. */
+function resize({ settings, floats }: Stage, scale: Scale): void {
+  const was = sizeOf(settings);
+  const before = [...floats].map(([who, win]) => ({
+    who,
+    win,
+    box: { ...boxAt(win, settings), ...was },
+  }));
   settings.scale = scale;
-  // Grow from the feet: the bottom right stays where it was, then all of it on the screen.
   const size = sizeOf(settings);
-  const area = screen.getDisplayMatching(before).workArea;
-  const at = keepInside(
-    { x: before.x + before.width - size.width, y: before.y + before.height - size.height },
-    size,
-    area,
-  );
-  win.setBounds(frameFor(settings.scale, at));
-  void zoomTo(win, settings.scale).catch(() => {});
-  if (settings.position) settings.position = at;
+  for (const { who, win, box } of before) {
+    // Grow from the feet: the bottom right stays where it was, then all of it on the screen.
+    const at = keepInside(
+      { x: box.x + box.width - size.width, y: box.y + box.height - size.height },
+      size,
+      screen.getDisplayMatching(box).workArea,
+    );
+    win.setBounds(frameFor(scale, at));
+    void zoomTo(win, scale).catch(() => {});
+    if (settings.characters[who].position) settings.characters[who].position = at;
+  }
   saveSettings(settings);
 }
 
 /**
- * The window with the character. `onReach` says whether the vitrina answered: while it does
- * not, the window is empty and see-through, so the tray has to say why.
+ * The window with one AI's character. While the vitrina does not answer, the window is empty
+ * and see-through, so the tray has to say why (`onReach`).
  */
-function createWindow(
-  vitrina: Vitrina,
-  settings: Settings,
-  onReach: (reached: boolean) => void,
-): BrowserWindow {
+function createWindow(stage: Stage, who: Ai): BrowserWindow {
+  const { vitrina, settings, onReach } = stage;
+  // Codex's first spot depends on where Claude's is: fixed here, so moving one of them later
+  // does not move what the other one calls home.
+  if (who !== 'claude') settings.characters[who].position ??= placeFor(settings, who);
   const win = new BrowserWindow({
-    ...frameFor(settings.scale, placeFor(settings)),
+    ...frameFor(settings.scale, placeFor(settings, who)),
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -235,6 +275,8 @@ function createWindow(
       devTools: !app.isPackaged,
     },
   });
+  // Only this window's page talks here: each character has its own.
+  const { ipc } = win.webContents;
   // On top of everything, set a moment after the window is up: on Windows, a window made
   // "always on top" before or right as showInactive() runs comes up as an ordinary one, and
   // the first click on another window hides the character behind it. Setting it again to
@@ -247,7 +289,7 @@ function createWindow(
   win.on('show', () => setTimeout(keepOnTop, ON_TOP_DELAY_MS));
 
   const origin = new URL(vitrina.url).origin;
-  const load = () => void win.loadURL(floatUrl(vitrina, settings.avatar)).catch(() => {});
+  const load = () => void win.loadURL(pageOf(stage, who)).catch(() => {});
 
   // The page is the only thing this window ever shows: no other sites, no new windows.
   win.webContents.on('will-navigate', (event, url) => {
@@ -277,19 +319,26 @@ function createWindow(
   win.once('ready-to-show', () => win.showInactive());
   win.on('closed', () => {
     clearTimeout(retry);
-    ipcMain.off('glimo:drag', onDrag);
-    ipcMain.off('glimo:solid', onSolid);
-    ipcMain.removeHandler('glimo:announce');
     stopWatching();
-    ipcMain.removeHandler('glimo:stroll');
     stopStroll();
+    if (stage.floats.get(who) === win) stage.floats.delete(who);
+  });
+
+  // Right-click the character: whose it is, and a way to take it off the screen.
+  win.webContents.on('context-menu', () => {
+    const text = copy();
+    Menu.buildFromTemplate([
+      ...(stage.own ? [{ label: AI_NAME[who], enabled: false }] : []),
+      { label: text.hide, click: () => show(stage, who, false) },
+      { type: 'separator' },
+      { label: text.glimo, click: () => openDesk(stage) },
+    ]).popup({ window: win });
   });
 
   // Dragging the character moves the window. The page only says start, move or end; where
   // the window goes comes from the real cursor, so the page cannot send it anywhere else.
   let grab: { cursor: Electron.Point; box: { x: number; y: number } } | null = null;
-  const onDrag = (event: Electron.IpcMainEvent, step: unknown) => {
-    if (event.sender !== win.webContents) return;
+  ipc.on('glimo:drag', (_event, step: unknown) => {
     if (step === 'start') {
       stopStroll();
       grab = { cursor: screen.getCursorScreenPoint(), box: boxAt(win, settings) };
@@ -307,30 +356,28 @@ function createWindow(
     } else if (step === 'end' && grab) {
       grab = null;
       keepOnTop();
-      settings.position = boxAt(win, settings);
+      settings.characters[who].position = boxAt(win, settings);
       saveSettings(settings);
     }
-  };
-  ipcMain.on('glimo:drag', onDrag);
+  });
 
   // The room around the character lets clicks through to whatever is behind it; the page
   // says when the mouse is over the character or its bubble, and only then takes them.
   win.setIgnoreMouseEvents(true, { forward: true });
-  const onSolid = (event: Electron.IpcMainEvent, solid: unknown) => {
-    if (event.sender !== win.webContents || win.isDestroyed()) return;
-    win.setIgnoreMouseEvents(solid !== true, { forward: true });
-  };
-  ipcMain.on('glimo:solid', onSolid);
+  ipc.on('glimo:solid', (_event, solid: unknown) => {
+    if (!win.isDestroyed()) win.setIgnoreMouseEvents(solid !== true, { forward: true });
+  });
 
   // News from the page. If you are away from your AI, the character comes to the front
   // (without taking the keyboard from you) so it can call you; the page learns only yes or no.
   // While it calls you, the app watches for you to come back to your AI (and to the
   // keyboard); then it tells the page "back" and the character stops calling.
   let stopWatching = () => {};
-  ipcMain.handle('glimo:announce', async (event) => {
-    if (event.sender !== win.webContents) return false;
+  ipc.handle('glimo:announce', async () => {
     stopWatching();
     if (!isAway(await frontApp(), powerMonitor.getSystemIdleTime(), settings.watch)) return false;
+    // Taken off the screen while it was asking.
+    if (win.isDestroyed()) return false;
     win.showInactive();
     win.moveTop();
     stopWatching = watchFront((front) => {
@@ -350,13 +397,13 @@ function createWindow(
     clearInterval(walking);
     walking = undefined;
   };
-  ipcMain.handle('glimo:stroll', (event) => {
-    if (event.sender !== win.webContents || grab || walking || !win.isVisible()) return 0;
+  ipc.handle('glimo:stroll', () => {
+    if (grab || walking || !win.isVisible()) return 0;
     const { x, y } = boxAt(win, settings);
     const area = screen.getDisplayMatching({ x, y, ...sizeOf(settings) }).workArea;
     const dx = planStroll({
       x,
-      home: placeFor(settings).x,
+      home: placeFor(settings, who).x,
       left: area.x,
       right: area.x + area.width,
       width: sizeOf(settings).width,
@@ -376,6 +423,37 @@ function createWindow(
   return win;
 }
 
+/** The page of one AI's character; a project's vitrina has one for everybody. */
+const pageOf = ({ vitrina, settings, own }: Stage, who: Ai) =>
+  floatUrl(vitrina, settings.characters[who].avatar, own ? who : undefined);
+
+/** Opens the characters that should be on the screen and closes the ones that should not. */
+function arrange(stage: Stage): void {
+  const wanted = onScreen(stage.settings.characters, aisState());
+  for (const who of wanted) {
+    if (!stage.floats.has(who)) stage.floats.set(who, createWindow(stage, who));
+  }
+  for (const [who, win] of [...stage.floats]) {
+    if (!wanted.includes(who)) win.destroy();
+  }
+}
+
+/** Puts an AI's character on the screen or takes it off. Its AI stays connected. */
+function show(stage: Stage, who: Ai, shown: boolean): void {
+  stage.settings.characters[who].shown = shown;
+  saveSettings(stage.settings);
+  stage.changed();
+}
+
+/** Brings every character back to the front, without taking the keyboard. */
+function bringForward(stage: Stage): void {
+  arrange(stage);
+  for (const win of stage.floats.values()) {
+    win.showInactive();
+    win.moveTop();
+  }
+}
+
 // ---------- the vitrina inside the app, and Claude Code ----------
 
 /** The app's own pictures and pages, inside the app. */
@@ -392,8 +470,10 @@ const hookDir = () => shipped('hook');
 /** Where the runner lives once connected: the same place as "glimo hooks install --global". */
 const glimoDir = () => join(homedir(), '.glimo');
 const localFile = () => join(app.getPath('userData'), 'local.json');
-const claudeSettings = () =>
-  join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'settings.json');
+const claudeDir = () => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
+const claudeSettings = () => join(claudeDir(), 'settings.json');
+const codexDir = () => process.env.CODEX_HOME ?? join(homedir(), '.codex');
+const codexHooks = () => join(codexDir(), 'hooks.json');
 
 function readText(file: string): string | null {
   try {
@@ -418,6 +498,10 @@ async function startOwnVitrina(): Promise<Vitrina> {
 
 const claudeConnected = () =>
   ownVitrina !== null && isConnected(readText(claudeSettings()), glimoDir(), ownVitrina.id);
+const codexConnected = () =>
+  ownVitrina !== null && isConnected(readText(codexHooks()), glimoDir(), ownVitrina.id);
+/** Which AIs Glimo listens to, for the window. Null for a project's vitrina (its CLI's job). */
+const aisState = () => (ownVitrina ? { claude: claudeConnected(), codex: codexConnected() } : null);
 
 /** The app's ports: where its vitrina listens first, and the next nine. */
 const APP_PORTS = Array.from({ length: 10 }, (_, i) => LOCAL_PORT + i);
@@ -441,20 +525,35 @@ async function cliHooks(): Promise<GlimoHooks> {
   return (await import(pathToFileURL(join(hookDir(), 'hooks.mjs')).href)) as GlimoHooks;
 }
 
+/**
+ * Shows the Claude Code sessions that were already open when Glimo started, so you do not
+ * have to restart them or write to them first (sessions.ts). Silent if anything fails.
+ */
+async function showOpenSessions(): Promise<void> {
+  const own = ownVitrina;
+  if (!own) return;
+  const base = `http://127.0.0.1:${own.port}/api/vitrinas/${own.id}`;
+  try {
+    const runner = (await import(pathToFileURL(join(hookDir(), 'claude-hook.mjs')).href)) as Runner;
+    const snapshot = (await (await fetch(base)).json()) as { agents?: LocalStatus[] };
+    const known = new Set((snapshot.agents ?? []).map((status) => status.agent.id));
+    const sessions = openSessions(join(claudeDir(), 'sessions'));
+    for (const status of seedStatuses(sessions, runner, glimoDir(), known)) {
+      await fetch(`${base}/status`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${own.key}` },
+        body: JSON.stringify(status),
+      });
+    }
+  } catch {
+    // The sessions show up anyway at their next hook.
+  }
+}
+
 /** Adds (or takes out) the hooks in Claude Code's personal settings. False if it could not. */
 async function connectClaude(remove = false, { quiet = false } = {}): Promise<boolean> {
-  const own = ownVitrina;
-  if (!own) return false;
-  const node = await findNode();
-  const place: Place = {
-    // Without Node.js the app runs the runner itself (see --glimo-hook below).
-    launcher: node ? [node] : [process.execPath, '--glimo-hook'],
-    glimoDir: glimoDir(),
-    runnerSource: join(hookDir(), 'claude-hook.mjs'),
-    settingsFile: claudeSettings(),
-    vitrina: { url: `http://127.0.0.1:${own.port}`, id: own.id, key: own.key },
-    locale: app.getLocale().toLowerCase().startsWith('es') ? 'es' : 'en',
-  };
+  const place = await hookPlace('claude');
+  if (!place) return false;
   try {
     if (setConnected(place, await cliHooks(), remove)) return true;
   } catch {
@@ -470,6 +569,39 @@ async function connectClaude(remove = false, { quiet = false } = {}): Promise<bo
     detail: `${text.brokenSettingsDetail}\n${claudeSettings()}`,
   });
   return false;
+}
+
+/**
+ * Adds (or takes out) Glimo's hooks in Codex's hooks.json: the same runner as Claude Code's.
+ * Codex asks the person to trust new hooks once, in its /hooks. False if it could not.
+ */
+async function connectCodex(remove = false): Promise<boolean> {
+  const place = await hookPlace('codex');
+  if (!place) return false;
+  try {
+    return setConnected(place, await cliHooks(), remove);
+  } catch {
+    return false;
+  }
+}
+
+/** Where the runner goes and whose settings point at it. */
+async function hookPlace(who: 'claude' | 'codex'): Promise<Place | null> {
+  const own = ownVitrina;
+  if (!own) return null;
+  const node = await findNode();
+  return {
+    app: who,
+    // Taking one AI out leaves the runner while the other still runs it.
+    runnerShared: who === 'claude' ? codexConnected() : claudeConnected(),
+    // Without Node.js the app runs the runner itself (see --glimo-hook below).
+    launcher: node ? [node] : [process.execPath, '--glimo-hook'],
+    glimoDir: glimoDir(),
+    runnerSource: join(hookDir(), 'claude-hook.mjs'),
+    settingsFile: who === 'claude' ? claudeSettings() : codexHooks(),
+    vitrina: { url: `http://127.0.0.1:${own.port}`, id: own.id, key: own.key },
+    locale: app.getLocale().toLowerCase().startsWith('es') ? 'es' : 'en',
+  };
 }
 
 /**
@@ -517,20 +649,21 @@ function welcome(settings: Settings, onChange: () => void): void {
 
 // ---------- the Glimo window: the character, the connected AIs and the room ----------
 
-/** Another character on the screen. */
-function pickAvatar(
-  win: BrowserWindow,
-  vitrina: Vitrina,
-  settings: Settings,
-  avatar: Avatar,
-): void {
-  settings.avatar = avatar;
+/** Another character for an AI. The other AI may get the old one: they are never the same. */
+function pickAvatar(stage: Stage, who: Ai, avatar: Avatar): void {
+  const { settings, floats } = stage;
+  const before = settings.characters;
+  settings.characters = pickCharacter(before, who, avatar);
   saveSettings(settings);
-  // A page that is up swaps the character in place; reloading would flash a white page.
-  if (win.webContents.isLoading() || win.webContents.getURL() === '') {
-    void win.loadURL(floatUrl(vitrina, avatar)).catch(() => {});
-  } else {
-    win.webContents.send('glimo:avatar', avatar);
+  for (const [one, win] of floats) {
+    const now = settings.characters[one].avatar;
+    if (now === before[one].avatar) continue;
+    // A page that is up swaps the character in place; reloading would flash a white page.
+    if (win.webContents.isLoading() || win.webContents.getURL() === '') {
+      void win.loadURL(pageOf(stage, one)).catch(() => {});
+    } else {
+      win.webContents.send('glimo:avatar', now);
+    }
   }
 }
 
@@ -538,16 +671,13 @@ function pickAvatar(
 let desk: BrowserWindow | null = null;
 
 /**
- * The window of the app itself: pick the character and its size, see every connected AI and
- * the room where they are together. It is the vitrina's ?app page; what it picks comes
- * back through app.cts, and only the values on offer are taken.
+ * The window of the app itself: pick each AI's character and whether it is on the screen,
+ * their size, and see every connected AI and the room where they are together. It is the
+ * vitrina's ?app page; what it picks comes back through app.cts, and only the values on
+ * offer are taken.
  */
-function openDesk(
-  float: BrowserWindow,
-  vitrina: Vitrina,
-  settings: Settings,
-  onChange: () => void,
-): void {
+function openDesk(stage: Stage): void {
+  const { vitrina, settings } = stage;
   if (desk && !desk.isDestroyed()) {
     if (desk.isMinimized()) desk.restore();
     desk.show();
@@ -586,23 +716,49 @@ function openDesk(
 
   const mine = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
     event.sender === win.webContents;
-  ipcMain.handle('glimo:app-get', (event) =>
-    mine(event) ? { avatar: settings.avatar, scale: settings.scale } : null,
-  );
+  ipcMain.handle('glimo:app-get', (event) => {
+    if (!mine(event)) return null;
+    const ais = aisState();
+    const { claude, codex } = settings.characters;
+    return {
+      // Not where they are: the page has no use for it.
+      characters: {
+        claude: { avatar: claude.avatar, shown: claude.shown },
+        codex: { avatar: codex.avatar, shown: codex.shown },
+      },
+      slots: slots(ais),
+      scale: settings.scale,
+      ais,
+    };
+  });
+  // Turning an AI on or off from the window, as the tray does. Only these two values.
+  ipcMain.handle('glimo:app-connect', async (event, asked: unknown) => {
+    if (!mine(event) || !ownVitrina || !asked || typeof asked !== 'object') return aisState();
+    const { who, on } = asked as { who?: unknown; on?: unknown };
+    const ai = AIS.find((one) => one === who);
+    if (ai && typeof on === 'boolean') await connect(stage, ai, on);
+    return aisState();
+  });
   const onSet = (event: Electron.IpcMainEvent, choice: unknown) => {
     if (!mine(event) || !choice || typeof choice !== 'object') return;
-    const { avatar, scale } = choice as { avatar?: unknown; scale?: unknown };
-    const pickedAvatar = AVATARS.find((one) => one === avatar);
-    if (pickedAvatar && pickedAvatar !== settings.avatar) {
-      pickAvatar(float, vitrina, settings, pickedAvatar);
+    const asked = choice as Partial<Record<'who' | 'avatar' | 'shown' | 'scale', unknown>>;
+    const who = AIS.find((one) => one === asked.who);
+    const avatar = AVATARS.find((one) => one === asked.avatar);
+    if (who && avatar && avatar !== settings.characters[who].avatar) {
+      pickAvatar(stage, who, avatar);
     }
-    const pickedScale = SCALES.find((one) => one === scale);
-    if (pickedScale && pickedScale !== settings.scale) resize(float, settings, pickedScale);
-    onChange();
+    if (who && typeof asked.shown === 'boolean') {
+      settings.characters[who].shown = asked.shown;
+      saveSettings(settings);
+    }
+    const scale = SCALES.find((one) => one === asked.scale);
+    if (scale && scale !== settings.scale) resize(stage, scale);
+    stage.changed();
   };
   ipcMain.on('glimo:app-set', onSet);
   win.on('closed', () => {
     ipcMain.removeHandler('glimo:app-get');
+    ipcMain.removeHandler('glimo:app-connect');
     ipcMain.off('glimo:app-set', onSet);
     desk = null;
   });
@@ -614,33 +770,55 @@ function openDesk(
 
 // ---------- the tray: everything that is not the character ----------
 
-function trayMenu(
-  win: BrowserWindow,
-  vitrina: Vitrina,
-  settings: Settings,
-  tray: Tray,
-  own: boolean,
-): Menu {
+/** Connects or disconnects an AI. Turned on, its character comes to the screen. */
+async function connect(stage: Stage, who: Ai, on: boolean): Promise<void> {
+  const ok = await (who === 'claude' ? connectClaude(!on) : connectCodex(!on));
+  if (ok && on) {
+    stage.settings.characters[who].shown = true;
+    saveSettings(stage.settings);
+    if (who === 'claude') void showOpenSessions();
+  }
+  stage.changed();
+}
+
+function trayMenu(stage: Stage): Menu {
   const text = copy();
-  const refresh = () => tray.setContextMenu(trayMenu(win, vitrina, settings, tray, own));
+  const { settings, vitrina, own, floats } = stage;
+  const connected = aisState();
 
   const items: MenuItemConstructorOptions[] = [
-    {
-      label: text.character,
-      submenu: AVATARS.map((avatar) => ({
-        label: text.avatars[avatar],
-        type: 'radio',
-        checked: settings.avatar === avatar,
-        click: () => pickAvatar(win, vitrina, settings, avatar),
-      })),
-    },
+    // Each AI's character: whether it is on the screen, and which one it is.
+    ...slots(connected).map((who) => ({
+      label: own ? `${text.character}: ${AI_NAME[who]}` : text.character,
+      submenu: [
+        {
+          label: text.shown,
+          type: 'checkbox' as const,
+          checked: settings.characters[who].shown,
+          click: () => show(stage, who, !settings.characters[who].shown),
+        },
+        { type: 'separator' as const },
+        ...AVATARS.map((avatar) => ({
+          label: text.avatars[avatar],
+          type: 'radio' as const,
+          checked: settings.characters[who].avatar === avatar,
+          click: () => {
+            pickAvatar(stage, who, avatar);
+            stage.changed();
+          },
+        })),
+      ],
+    })),
     {
       label: text.size,
       submenu: SCALES.map((scale, index) => ({
         label: text.sizes[index],
         type: 'radio' as const,
         checked: settings.scale === scale,
-        click: () => resize(win, settings, scale),
+        click: () => {
+          resize(stage, scale);
+          stage.changed();
+        },
       })),
     },
     {
@@ -649,21 +827,25 @@ function trayMenu(
       checked: settings.onTop,
       click: (item) => {
         settings.onTop = item.checked;
-        win.setAlwaysOnTop(item.checked, 'floating');
+        for (const win of floats.values()) win.setAlwaysOnTop(item.checked, 'floating');
         saveSettings(settings);
-        refresh();
       },
     },
     {
       label: text.reset,
       click: () => {
-        settings.position = null;
-        putBox(win, settings, placeFor(settings));
+        for (const who of AIS) settings.characters[who].position = null;
+        for (const [who, win] of floats) {
+          const at = placeFor(settings, who);
+          // Codex's spot is fixed again, as when its window opens (createWindow).
+          if (who !== 'claude') settings.characters[who].position = at;
+          putBox(win, settings, at);
+        }
         saveSettings(settings);
       },
     },
     { type: 'separator' },
-    { label: text.glimo, click: () => openDesk(win, vitrina, settings, refresh) },
+    { label: text.glimo, click: () => openDesk(stage) },
     { label: text.open, click: () => void shell.openExternal(`${vitrina.url}/v/${vitrina.id}`) },
     // Only for the vitrina inside the app: a project's vitrina is connected by its CLI.
     ...(own
@@ -671,11 +853,14 @@ function trayMenu(
           {
             label: text.connected,
             type: 'checkbox' as const,
-            checked: claudeConnected(),
-            click: async (item: Electron.MenuItem) => {
-              await connectClaude(!item.checked);
-              refresh();
-            },
+            checked: connected?.claude ?? false,
+            click: () => void connect(stage, 'claude', !claudeConnected()),
+          },
+          {
+            label: text.connectedCodex,
+            type: 'checkbox' as const,
+            checked: connected?.codex ?? false,
+            click: () => void connect(stage, 'codex', !codexConnected()),
           },
         ]
       : []),
@@ -689,6 +874,8 @@ function trayMenu(
 
 // Held here so the tray icon is never garbage collected while the app runs.
 let tray: Tray | null = null;
+/** Set once the app is up. */
+let stage: Stage | null = null;
 
 const hookAt = process.argv.indexOf('--glimo-hook');
 if (hookAt !== -1) {
@@ -709,7 +896,7 @@ if (hookAt !== -1) {
   child.on('exit', () => app.exit(0));
   child.on('error', () => app.exit(0));
 } else if (!app.requestSingleInstanceLock()) {
-  // Glimo is already on the screen: one character is enough.
+  // Glimo is already running: that one answers (second-instance).
   app.quit();
 } else {
   void app.whenReady().then(async () => {
@@ -726,19 +913,29 @@ if (hookAt !== -1) {
       const text = copy();
       tray?.displayBalloon({ iconType: 'info', title: text.offline, content: text.offlineDetail });
     };
-    const win = createWindow(vitrina, settings, (reached) => {
-      if (reached === !offline) return;
-      offline = !reached;
-      tray?.setToolTip(offline ? copy().offline : copy().tooltip);
-      if (offline) warn();
-    });
+    const current: Stage = {
+      vitrina,
+      settings,
+      own,
+      floats: new Map(),
+      onReach: (reached) => {
+        if (reached === !offline) return;
+        offline = !reached;
+        tray?.setToolTip(offline ? copy().offline : copy().tooltip);
+        if (offline) warn();
+      },
+      changed: () => {
+        arrange(current);
+        tray?.setContextMenu(trayMenu(current));
+        if (desk && !desk.isDestroyed()) desk.webContents.send('glimo:app-changed');
+      },
+    };
+    stage = current;
     const icon = nativeImage.createFromPath(asset('icon.png')).resize({ width: 16, height: 16 });
     tray = new Tray(icon);
     tray.setToolTip(copy().tooltip);
-    const refreshTray = () =>
-      tray?.setContextMenu(trayMenu(win, vitrina, settings, tray as Tray, own));
-    refreshTray();
-    if (own && !settings.welcomed && !claudeConnected()) welcome(settings, refreshTray);
+    current.changed();
+    if (own && !settings.welcomed && !claudeConnected()) welcome(settings, current.changed);
     else {
       // Already connected, or still on the hook of the first betas: bring everything up to
       // date (the runner, its moments, the vitrina's port). It writes only what changed,
@@ -746,16 +943,20 @@ if (hookAt !== -1) {
       // Also when the runner reports to another identity of the app's own vitrina: without
       // this, Claude Code would talk to an address nobody answers.
       if (own && (claudeConnected() || claudeElsewhere() || (await legacyConnected()))) {
-        void connectClaude(false, { quiet: true });
+        void connectClaude(false, { quiet: true }).then((ok) => {
+          if (ok) void showOpenSessions();
+          current.changed();
+        });
       }
+      // Codex too, when it was connected: the runner or the vitrina's port may have changed.
+      if (own && codexConnected()) void connectCodex();
       // Opening Glimo opens its window: the character, who is connected, the room.
-      openDesk(win, vitrina, settings, refreshTray);
+      openDesk(current);
     }
-    // The tray always brings the character back to the front, and opens the Glimo window.
+    // The tray always brings the characters back to the front, and opens the Glimo window.
     tray.on('click', () => {
-      win.showInactive();
-      win.moveTop();
-      openDesk(win, vitrina, settings, refreshTray);
+      bringForward(current);
+      openDesk(current);
     });
     // The first load may have failed before the tray existed.
     if (offline) {
@@ -764,12 +965,16 @@ if (hookAt !== -1) {
     }
 
     app.on('second-instance', () => {
-      win.showInactive();
-      openDesk(win, vitrina, settings, refreshTray);
+      bringForward(current);
+      openDesk(current);
       if (offline) warn();
     });
   });
 
-  // The tray keeps the app alive; closing the character's window from outside ends it.
-  app.on('window-all-closed', () => app.quit());
+  // The tray keeps the app alive when you took every character off the screen; closing their
+  // windows from outside ends it.
+  app.on('window-all-closed', () => {
+    if (stage && onScreen(stage.settings.characters, aisState()).length === 0) return;
+    app.quit();
+  });
 }

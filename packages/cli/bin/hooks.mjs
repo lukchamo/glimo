@@ -90,9 +90,51 @@ export function hookEntries(runner, { approve = false, approveSeconds, launcher 
       },
     ],
     Stop: [{ hooks: inBackground }],
+    // A turn cut short (Esc, a "no", a rewind): Stop does not run then. Claude Code runs
+    // this one in the foreground whatever we ask, so a short timeout; the runner gives up on
+    // the network sooner. Versions before 2.1.335 skip it with a warning.
+    Interrupt: [{ hooks: [run({ timeout: 5 })] }],
     StopFailure: [{ hooks: inBackground }],
     // Claude Code gives session-end hooks 1.5 seconds unless one asks for more.
     SessionEnd: [{ hooks: [run({ timeout: 5 })] }],
+  };
+}
+
+/**
+ * One command line from its parts, quoted for the shell Codex runs hooks in. Codex takes a
+ * string, not a list like Claude Code. Elsewhere than Windows the shell is `$SHELL -lc`.
+ * On Windows it is PowerShell or cmd.exe, depending on the session, so the line has to work
+ * in both: PowerShell takes a quoted first word for a text, not a program. A bare name
+ * (node) goes unquoted, and a path goes after `cmd /c call`.
+ */
+export function commandLine(parts, platform = process.platform) {
+  const [program, ...args] = parts.map(String);
+  if (platform === 'win32') {
+    const quoted = args.map((arg) => `"${arg}"`);
+    const start = /^[\w.-]+$/.test(program) ? program : `cmd /c call "${program}"`;
+    return [start, ...quoted].join(' ');
+  }
+  const quote = (part) => `"${part.replace(/["$`\\]/g, (c) => `\\${c}`)}"`;
+  return [program, ...args].map(quote).join(' ');
+}
+
+/**
+ * Codex's hooks (~/.codex/hooks.json): the same runner, told with --codex whose session it
+ * is. Codex has no Notification or StopFailure, and gives Interrupt and SessionEnd 3 seconds
+ * at most. Its hooks need the person's trust once, in Codex's /hooks.
+ */
+export function codexEntries(runner, { launcher = ['node'], platform = process.platform } = {}) {
+  const command = commandLine([...launcher, runner, '--codex'], platform);
+  const inBackground = [{ type: 'command', command, async: true }];
+  const quick = [{ type: 'command', command, timeout: 3 }];
+  return {
+    SessionStart: [{ matcher: 'startup|resume|clear|fork', hooks: inBackground }],
+    UserPromptSubmit: [{ hooks: inBackground }],
+    PreToolUse: [{ hooks: inBackground }],
+    PermissionRequest: [{ hooks: inBackground }],
+    Stop: [{ hooks: inBackground }],
+    Interrupt: [{ hooks: quick }],
+    SessionEnd: [{ hooks: quick }],
   };
 }
 

@@ -57,9 +57,13 @@ const writeTo = (player: Rive | null, name: string, value: number) => {
  * the window is already shown). So the canvas stays hidden until it really holds the
  * character, and meanwhile the still drawing sits in its place. A few times after it loads,
  * and when the window changes size, the canvas is reset, drawn again and checked.
- * One-off timers, no loop.
+ * The black goes away with about three seconds of playing, not of waiting: a character that
+ * should be still plays too, unseen, until the canvas holds it. And the moments below count
+ * only while the window paints (a covered one does not): the watch ends at the last of them.
  */
-const SETTLE_MS = [150, 600, 1500, 3000, 5000, 8000] as const;
+const SETTLE_MS = [150, 600, 1500, 3000, 5000, 8000, 15000, 30000] as const;
+/** The most a frame adds to the watch: the long gap of a window that was covered is no play. */
+const FRAME_MAX_MS = 1000;
 const repaint = (player: Rive, element: HTMLCanvasElement) => {
   // biome-ignore lint/correctness/noSelfAssign: assigning the width resets the canvas buffer.
   element.width = element.width;
@@ -118,6 +122,8 @@ export function RiveCharacter({
   const now = useRef({ mood, work, alive });
   now.current = { mood, work, alive };
   const stopping = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The canvas held the character (or had its chances): from then on it can be paused. */
+  const held = useRef(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: one file per component (Character keys it).
   useEffect(() => {
@@ -126,7 +132,7 @@ export function RiveCharacter({
     // Read back now and then (holdsCharacter): cheaper kept on the processor.
     element.getContext('2d', { willReadFrequently: true });
     let loaded = false;
-    let timers: ReturnType<typeof setTimeout>[] = [];
+    let frame = 0;
     const player = new Rive({
       src: art.src,
       canvas: element,
@@ -136,15 +142,19 @@ export function RiveCharacter({
       layout: new Layout({ fit: Fit.Contain }),
       onLoad: () => {
         loaded = true;
-        timers = SETTLE_MS.map((ms) => setTimeout(settle, ms));
+        watch();
         player.resizeDrawingSurfaceToCanvas();
         writeTo(player, 'state', now.current.mood);
         writeTo(player, 'task', now.current.work);
-        // Still (a side seat of the turntable, or reduced motion): only its starting pose.
-        if (!now.current.alive || motionOff()) showStill(player, stopping);
       },
     });
     rive.current = player;
+    // Still (a side seat of the turntable, or reduced motion): only the pose of its state.
+    const release = () => {
+      if (held.current) return;
+      held.current = true;
+      if (!now.current.alive || motionOff()) showStill(player, stopping);
+    };
     const settle = () => {
       if (!loaded) return;
       if (!holdsCharacter(element)) repaint(player, element);
@@ -152,8 +162,27 @@ export function RiveCharacter({
       // character it stays shown: hiding it again would bring the still drawing back behind
       // the moving one.
       requestAnimationFrame(() => {
-        if (holdsCharacter(element)) setReady(true);
+        if (rive.current !== player || !holdsCharacter(element)) return;
+        setReady(true);
+        release();
       });
+    };
+    const watch = () => {
+      let painted = 0;
+      let next = 0;
+      let last = performance.now();
+      const step = (time: number) => {
+        painted += Math.min(Math.max(0, time - last), FRAME_MAX_MS);
+        last = time;
+        if (painted >= (SETTLE_MS[next] ?? 0)) {
+          settle();
+          next++;
+        }
+        if (next < SETTLE_MS.length) frame = requestAnimationFrame(step);
+        // It never held it: no more playing for nobody.
+        else frame = requestAnimationFrame(release);
+      };
+      frame = requestAnimationFrame(step);
     };
     window.addEventListener('resize', settle);
     // Sharp at any size: when it takes more (or fewer) screen pixels, from the size picked in
@@ -172,20 +201,21 @@ export function RiveCharacter({
     }
     return () => {
       sharp.disconnect();
-      for (const timer of timers) clearTimeout(timer);
+      cancelAnimationFrame(frame);
       clearTimeout(stopping.current);
       window.removeEventListener('resize', settle);
       rive.current = null;
+      held.current = false;
       player.cleanup();
     };
   }, []);
   useEffect(() => {
     writeTo(rive.current, 'state', mood);
-    if (!now.current.alive || motionOff()) showStill(rive.current, stopping);
+    if (held.current && (!now.current.alive || motionOff())) showStill(rive.current, stopping);
   }, [mood]);
   useEffect(() => {
     writeTo(rive.current, 'task', work);
-    if (!now.current.alive || motionOff()) showStill(rive.current, stopping);
+    if (held.current && (!now.current.alive || motionOff())) showStill(rive.current, stopping);
   }, [work]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new reaction id plays it again.
   useEffect(() => {
@@ -198,7 +228,7 @@ export function RiveCharacter({
 
   useEffect(() => {
     const player = rive.current;
-    if (!player) return;
+    if (!player || !held.current) return;
     clearTimeout(stopping.current);
     if (alive && !motionOff()) player.play();
     else player.pause();

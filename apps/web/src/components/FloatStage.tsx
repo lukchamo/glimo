@@ -88,10 +88,13 @@ export function FloatStage({
   agent,
   avatar,
   size,
+  who,
 }: {
   agent: GlimoStatus | undefined;
   avatar: Pick;
   size: number;
+  /** Whose character this is, when each AI has its own: the bubble says who is talking. */
+  who?: string;
 }) {
   const copy = useCopy();
   const shown = useSettled(agent);
@@ -338,13 +341,16 @@ export function FloatStage({
     if (agent) react('nod');
   };
 
-  const label = agent ? `${agent.agent.name}: ${agent.say ?? ''}`.trim() : copy.vitrina.empty;
+  const label = agent
+    ? `${agent.agent.name}: ${agent.say ?? ''}`.trim()
+    : (who ?? copy.vitrina.empty);
 
   return (
     <div className="float__stage">
       <div className="float__news" role="status">
         {news && (
           <p key={news.id} className="float__bubble" data-kind={news.kind}>
+            {who && <span className="float__who">{who}</span>}
             {news.text}
           </p>
         )}
@@ -383,10 +389,8 @@ export function FloatStage({
             seed={agent.agent.id}
           />
         ) : (
-          // No agent has reported yet: the character waits, asleep and faded.
-          <span className="float__idle">
-            <Character avatar={avatar} state="sleeping" size={size} alive={false} />
-          </span>
+          // No agent has reported yet: the character waits, asleep.
+          <Character avatar={avatar} state="sleeping" size={size} />
         )}
       </button>
     </div>

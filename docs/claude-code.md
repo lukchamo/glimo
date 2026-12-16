@@ -100,6 +100,8 @@ If your commands carry secrets, leave `--detail` off.
 | `Notification` `permission_prompt`    | The prompt has waited about six seconds    | `waiting`  | `awaiting-approval` | Needs your permission            |
 | `Notification` `elicitation_dialog`   | An MCP server asks you for input           | `waiting`  | `input-required`    | Needs your input                 |
 | `Stop`                                | Claude finishes its turn                   | `done`     | `completed`         | Finished its turn                |
+| `Interrupt`                           | The turn is cut short (Esc, a rewind)      | `idle`     | `idle`              | Stopped before finishing         |
+| `Interrupt` `permission_denied`       | Your "no" ends the turn                    | `idle`     | `idle`              | Stopped after your no            |
 | `StopFailure` `rate_limit`            | The turn ended on a rate limit             | `tired`    | `rate-limited`      | Hit a rate limit                 |
 | `StopFailure` `authentication_failed` | The turn ended because the sign-in failed  | `blocked`  | `auth-error`        | Needs you to sign in again       |
 | `StopFailure`, anything else          | The turn ended on another API error        | `blocked`  | `failed`            | Stopped by an API error          |
@@ -245,3 +247,29 @@ returns are taken from the Claude Code documentation:
 - [Hooks reference](https://code.claude.com/docs/en/hooks)
 - [Automate actions with hooks](https://code.claude.com/docs/en/hooks-guide)
 - [Settings](https://code.claude.com/docs/en/settings)
+
+## Codex
+
+The Glimo app connects Codex too: turn it on under "Your AIs" in its window, or tick
+"Connected to Codex" in its tray menu. It adds the same runner to `~/.codex/hooks.json` (or
+`$CODEX_HOME/hooks.json`), called with `--codex`, so each Codex session gets its own glim,
+named "Codex · folder". The first time, and whenever a new Glimo changes them, Codex asks
+you to trust the hooks: `/hooks` in the terminal, Settings > Hooks in the desktop app.
+
+In the app, Claude Code and Codex each have their own character on the screen, never the
+same one. Take one off the screen with "On the screen" in the Glimo window, or by
+right-clicking it; its AI stays connected.
+
+| Codex event         | What the glim shows                                  |
+| ------------------- | ---------------------------------------------------- |
+| `SessionStart`      | Ready, unless it is a compaction                     |
+| `UserPromptSubmit`  | Thinking                                             |
+| `PreToolUse`        | Working, with the kind of tool (`apply_patch` edits) |
+| `PermissionRequest` | Waiting for you                                      |
+| `Stop`              | Done, or the question its last message closes with   |
+| `Interrupt`         | Resting: it stopped before finishing                 |
+| `SessionEnd`        | The glim leaves                                      |
+
+Codex has no `Notification` or `StopFailure`, so running out of usage does not show yet.
+Approving from the vitrina is for Claude Code only. Source:
+[Codex hooks](https://developers.openai.com/codex/hooks).

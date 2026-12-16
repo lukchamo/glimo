@@ -1560,6 +1560,18 @@ input[type="range"] {
   overflow-wrap: anywhere;
   box-shadow: 0 4px 14px rgb(21 23 58 / 0.16);
 }
+/* Who is talking, when each AI has its own character. */
+.float__who {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ultramar);
+}
+/* One line more: the longest question goes up to the edge of the character's box, which is
+   always on the screen, instead of down over its head. */
+:root[data-float] .float__bubble:has(.float__who) {
+  margin-top: -32px;
+}
 /* The tail points down at the character. */
 .float__bubble::after {
   content: "";
@@ -1796,9 +1808,6 @@ input[type="range"] {
   100% {
     scale: 1 1;
   }
-}
-.float__idle {
-  opacity: 0.6;
 }
 .float__empty {
   margin: 0;
@@ -2083,6 +2092,34 @@ input[type="range"] {
   outline-offset: 2px;
 }
 
+/* Whose character is on the turntable: the size picker's track, with one place per AI. */
+.desk__who {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.desk__sizes-track[data-count="2"] {
+  grid-template-columns: repeat(2, 1fr);
+}
+.desk__sizes-track[data-count="2"] .desk__sizes-pill {
+  width: calc((100% - 8px) / 2);
+}
+/* On your screen or not. */
+.desk__shown {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--r-md);
+  background: rgb(9 12 80 / 0.35);
+}
+.desk__shown-about {
+  font-size: 0.8125rem;
+  color: var(--on-ultramar);
+}
+
 /* The cards under the stage. */
 .desk__part {
   background: var(--white);
@@ -2101,6 +2138,103 @@ input[type="range"] {
   font-size: 0.875rem;
   margin: 4px 0 0;
 }
+/* Which AIs Glimo listens to: one switch each. */
+.desk__ais {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.desk__ai {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--cloud);
+}
+.desk__ai-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.desk__ai-name {
+  font-weight: 600;
+}
+.desk__ai-about {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+/* 44 px to touch, a 48 by 28 track inside. */
+.desk__switch {
+  position: relative;
+  width: 60px;
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.desk__switch::before {
+  content: "";
+  position: absolute;
+  inset: 8px 6px;
+  border-radius: 999px;
+  /* 3.5:1 on the card, so the switch shows when it is off too. */
+  background: #7d81a8;
+}
+.desk__switch[aria-checked="true"]::before {
+  background: var(--ultramar);
+}
+/* On the dark stage, on is yellow: the brand blue would vanish into it. */
+.desk__shown .desk__switch[aria-checked="true"]::before {
+  background: var(--yellow);
+}
+.desk__shown .desk__switch[aria-checked="true"] .desk__switch-thumb {
+  background: #1c228f;
+}
+.desk__shown .desk__switch:focus-visible {
+  outline-color: var(--yellow);
+}
+.desk__switch-thumb {
+  position: absolute;
+  top: 11px;
+  left: 9px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--white);
+  box-shadow: 0 1px 4px rgb(9 12 80 / 0.3);
+  transition:
+    translate 200ms var(--desk-ease),
+    scale 140ms var(--desk-ease);
+}
+.desk__switch[aria-checked="true"] .desk__switch-thumb {
+  translate: 20px 0;
+}
+.desk__switch:active .desk__switch-thumb {
+  scale: 0.92;
+}
+.desk__switch:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.desk__switch:focus-visible {
+  outline: 2px solid var(--ultramar);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk__switch-thumb {
+    transition: none;
+  }
+}
+:root[data-glim-motion="off"] .desk__switch-thumb {
+  transition: none;
+}
+
 .desk__agents {
   list-style: none;
   margin: 12px 0 0;
