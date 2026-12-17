@@ -10,7 +10,7 @@
 // connects Claude Code, and nothing leaves this computer.
 
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, watch, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -36,6 +36,7 @@ import {
   type Place,
   setConnected,
 } from './claude.js';
+import { CODEX_OPEN_ID, isCodexOpen, standIn } from './codex-open.js';
 import {
   AIS,
   type Ai,
@@ -61,6 +62,7 @@ import { type Local, type LocalStatus, newLocal, parseLocal, startLocal } from '
 import { frontApp, isAway, watchFront } from './presence.js';
 import { openSessions, type Runner, seedStatuses } from './sessions.js';
 import { planStroll, STEP_MIN, STROLL_MS, strollAt } from './stroll.js';
+import { readUsage } from './usage.js';
 
 // Room for the character and, above it, the bubble with its news.
 /** The window around the character, at the size the person chose. */
@@ -375,13 +377,15 @@ function createWindow(stage: Stage, who: Ai): BrowserWindow {
   let stopWatching = () => {};
   ipc.handle('glimo:announce', async () => {
     stopWatching();
-    if (!isAway(await frontApp(), powerMonitor.getSystemIdleTime(), settings.watch)) return false;
+    // Codex's character does not call you while you are in Codex (its app is ChatGPT's).
+    const near = who === 'codex' ? [...settings.watch, 'codex', 'chatgpt'] : settings.watch;
+    if (!isAway(await frontApp(), powerMonitor.getSystemIdleTime(), near)) return false;
     // Taken off the screen while it was asking.
     if (win.isDestroyed()) return false;
     win.showInactive();
     win.moveTop();
     stopWatching = watchFront((front) => {
-      if (isAway(front, powerMonitor.getSystemIdleTime(), settings.watch)) return;
+      if (isAway(front, powerMonitor.getSystemIdleTime(), near)) return;
       stopWatching();
       stopWatching = () => {};
       if (!win.isDestroyed()) win.webContents.send('glimo:back');
@@ -418,6 +422,12 @@ function createWindow(stage: Stage, who: Ai): BrowserWindow {
     }, 16);
     return dx;
   });
+
+  // How much of its plan is used. Only Codex leaves that number on this computer, so only its
+  // own character gets one. Two numbers come back, never anything a session said.
+  ipc.handle('glimo:usage', () =>
+    who === 'codex' && stage.own ? readUsage(join(codexDir(), 'sessions')).catch(() => null) : null,
+  );
 
   load();
   return win;
@@ -547,6 +557,70 @@ async function showOpenSessions(): Promise<void> {
     }
   } catch {
     // The sessions show up anyway at their next hook.
+  }
+}
+
+/** At most one look at whether Codex is open in this long, however busy its folder is. */
+const CODEX_LOOK_MS = 5000;
+/** While Codex is open, how often to check that it still is: closing it may leave no trace. */
+const CODEX_STILL_MS = 60_000;
+
+/** Shows Codex as ready while it is open with no session yet, and takes it away after. */
+async function lookAtCodex(): Promise<boolean> {
+  const own = ownVitrina;
+  if (!own) return false;
+  const base = `http://127.0.0.1:${own.port}/api/vitrinas/${own.id}`;
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${own.key}` };
+  try {
+    const open = codexConnected() && (await isCodexOpen());
+    const snapshot = (await (await fetch(base)).json()) as { agents?: LocalStatus[] };
+    const step = standIn(
+      open,
+      (snapshot.agents ?? []).map((status) => status.agent.id),
+    );
+    if (step === 'hide') {
+      await fetch(`${base}/agents/${CODEX_OPEN_ID}`, { method: 'DELETE', headers });
+    } else if (step === 'show') {
+      const runner = (await import(
+        pathToFileURL(join(hookDir(), 'claude-hook.mjs')).href
+      )) as Runner;
+      const say = runner.phrasesFor(runner.loadSettings(glimoDir(), {}).locale);
+      const agent = { id: CODEX_OPEN_ID, name: AI_NAME.codex };
+      await fetch(`${base}/status`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ agent, state: 'idle', reason: 'idle', say: say.start }),
+      });
+    }
+    return open;
+  } catch {
+    // Codex shows up anyway at its next hook.
+    return false;
+  }
+}
+
+/**
+ * Looks now, and again when Codex touches its folder (it does as it opens). Only that
+ * something changed is used, never what.
+ */
+function followCodex(): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let due = Number.POSITIVE_INFINITY;
+  const lookIn = (ms: number) => {
+    const at = Date.now() + ms;
+    if (at >= due) return;
+    due = at;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      due = Number.POSITIVE_INFINITY;
+      void lookAtCodex().then((open) => open && lookIn(CODEX_STILL_MS));
+    }, ms);
+  };
+  lookIn(0);
+  try {
+    watch(codexDir(), () => lookIn(CODEX_LOOK_MS)).on('error', () => {});
+  } catch {
+    // No Codex on this computer.
   }
 }
 
@@ -950,6 +1024,7 @@ if (hookAt !== -1) {
       }
       // Codex too, when it was connected: the runner or the vitrina's port may have changed.
       if (own && codexConnected()) void connectCodex();
+      if (own) followCodex();
       // Opening Glimo opens its window: the character, who is connected, the room.
       openDesk(current);
     }

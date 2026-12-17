@@ -1,16 +1,16 @@
 # Bitácora de Glimo
 
-Dónde vamos, qué falta y las ideas que van saliendo. Se actualiza al cerrar cada tanda de
-trabajo, para no perder nunca el hilo. Qué es Glimo y por qué existe está en el
+Dónde vamos, qué falta y las ideas que van saliendo. Se actualiza con cada cambio o
+decisión, en el momento, para no perder nunca el hilo. Qué es Glimo y por qué existe está en el
 [PRD](PRD.md); esta bitácora cuenta el avance.
 
-Última actualización: 11 de diciembre de 2026.
+Última actualización: 16 de diciembre de 2026.
 
 ## En una frase
 
 Glimo muestra a las IA como personajes vivos (glims) cuyo gesto es su estado real. Hoy
-funciona con Claude Code en una app de escritorio: el personaje se para en tu pantalla y te
-avisa cuando la IA trabaja, piensa, te espera o termina, sin gastar tokens.
+funciona con Claude Code y con Codex en una app de escritorio: el personaje se para en tu
+pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gastar tokens.
 
 ## Dónde está cada cosa
 
@@ -18,10 +18,47 @@ avisa cuando la IA trabaja, piensa, te espera o termina, sin gastar tokens.
 | --- | --- |
 | `lukchamo/glimo` (repo de Luis) | El proyecto original. No se toca hasta que Luis dé acceso. |
 | `pundum/glimo` (copia privada, remoto `mio`) | Nuestro trabajo. Los PR van a la rama `dev`. |
-| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.5. |
+| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.6. |
 | `pundum/glimo-beta` (privado) | Betas viejas (1 a 4). |
 | Rama `todo-junto` | Copia de seguridad: todo lo hecho hasta el 10 de diciembre, en un commit. |
-| Rama `prueba-rive` | La prueba del motor Rive con el personaje Compa. Sin commit todavía. |
+| Rama `prueba-rive` | Nuestra línea de trabajo: Rive, los cinco personajes y Codex. Se une a `dev` por PR. |
+
+## Línea de tiempo
+
+Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va en su sección.
+
+- **16 dic** · Codex no salía si solo estaba abierto (sus avisos llegan al escribirle). Ahora
+  Glimo nota que está abierto y lo muestra "Listo"; y no llama a Stiven mientras usa Codex.
+  El globito también avisa la espera en segundo plano. Instalado; Stiven ve la Estrella despierta.
+- **16 dic** · Instalados en la PC de Stiven la batería de Codex y los arreglos de "terminé" y de
+  los cuatro brazos. Sin commit; falta que los vea y confirme.
+- **16 dic** · "Cuatro brazos" en los personajes que no son Compa: no se pudo reproducir fijo.
+  Arreglado en local que la imagen fija y la animada salgan a la vez al cargar; falta que Stiven
+  lo confirme. En Faro y Glim también quedaban sombras del brazo viejo: quitadas de la fuente,
+  pero sus `.riv` siguen sin rehacer.
+- **16 dic** · El cupo de Rive está agotado (50 de 50) hasta el 1 de enero. Publicar en local
+  (`rive . --publish`) también gasta cupo: antes creíamos que no.
+- **16 dic** · "Terminé, te toca" salía con trabajo en segundo plano. Ahora dice que espera, y
+  mientras espera o descansa hace algo cada 25 a 60 segundos (antes, de 2 a 5 minutos). En
+  local, sin instalar. El café de los personajes de Rive no existe: hay que animarlo.
+- **16 dic** · Batería de Codex hecha y probada en el navegador, sin instalar ni commit. La
+  programó Codex (gastó cerca del 4% de su plan mensual); Claude revisó y corrigió seis
+  detalles.
+- **16 dic** · Regla: cada cambio o decisión se anota aquí en el mismo turno.
+- **16 dic** · Batería de uso: Stiven aprueba hacerla solo para Codex; en Claude queda descartada.
+- **16 dic** · Compa rehecho: aprobado, instalado en la PC de Stiven y subido a `prueba-rive`
+  (`23c10a6`).
+- **16 dic** · Primera tarea para Codex (Compa): la dejó casi sin hacer y la terminó Claude. En
+  su entorno no existe `pnpm`: darle los comandos directos (`node node_modules\vitest\vitest.mjs run`).
+- **16 dic** · Forma de trabajo: Stiven ordena, Claude organiza y revisa, Codex programa lo grande.
+- **16 dic** · Codex conectado, un personaje por IA y dormir arreglado (`2a23128`, PR 5 en `dev`).
+- **14 dic** · El globito muestra la pregunta entera; el personaje se sacude al desatascarse
+  (`aa992b8`, PR 4). Aviso de turno interrumpido.
+- **13 dic** · Un animador externo empieza con las reacciones de los cinco personajes en Rive.
+- **11 dic** · Cinco personajes en Rive, gestos de trabajo y descanso, reconexión sola (PR 2 y 3).
+  Instalador beta 6 para amigos.
+- **10 dic** · Batería vacía al quedarse sin uso. Stiven descarta leerla de la terminal.
+- **9 dic** · App de escritorio que se instala sola, con su propia vitrina.
 
 ## Lo que ya funciona
 
@@ -42,6 +79,14 @@ avisa cuando la IA trabaja, piensa, te espera o termina, sin gastar tokens.
 - **Avisos**: globito con las palabras de la IA cuando termina o te necesita, saltito, y
   sin uso se ve como batería vacía hasta que Claude Code vuelve.
 - **Cambiar de personaje** ya no muestra un cuadro blanco: se cambia sin recargar.
+
+- **Codex** (desde el 15 de diciembre): se conecta solo, sin gastar tokens. Cada IA tiene su
+  personaje en pantalla (hoy Claude es Compa y Codex la Estrella) y cada uno se puede ocultar.
+- **Turno interrumpido** (14 de diciembre): si detienes a la IA a la mitad, el personaje pasa
+  a reposo y lo dice, en vez de quedarse trabajando.
+- **Compa rehecho** (16 de diciembre): brazos y piernas con huesos, boca que cambia y ojos
+  que se cierran en su sitio. Fuente: `apps/web/rive/compa/scene.rml`. El archivo del editor
+  de Rive en internet quedó atrás: comparar antes de aceptar lo que entregue el animador.
 
 ## La prueba con Rive (rama `prueba-rive`)
 
@@ -76,14 +121,20 @@ para mostrárselo a Luis. Si dice que no, se vuelve a `todo-junto`.
 ## Lo que falta
 
 - [ ] Mostrarle la prueba de Rive a Luis y decidir: seguir con Rive o volver a `todo-junto`.
-- [ ] Si sigue Rive: pagar los planes, rehacer el dibujo final con derechos de uso, mover
-      las dos piernas de Compa por separado y pulir la sombra del cuello.
-- [ ] Guardar en commits lo de `prueba-rive` (cuando Stiven lo apruebe) y abrir el PR a
-      `dev` de la copia.
-- [ ] Pasar la revisión de código (code-review y simplify) antes del PR.
+- [ ] Si sigue Rive: pagar los planes, rehacer el dibujo final con derechos de uso y
+      pulir la sombra del cuello de Compa.
+- [ ] Unir a `dev` el Compa rehecho (subido a `prueba-rive` el 16 de diciembre, sin PR).
+- [ ] Antes de vender Glimo: la cabeza, los ojos, el cuerpo y la barriga de Compa siguen
+      siendo formas de Recraft (plan gratis, sin uso comercial). Redibujarlos o revisar la
+      licencia.
+- [ ] Batería de uso de Codex: que Stiven la vea (ya instalada) y guardarla en un commit.
+- [ ] Que Stiven confirme el arreglo de los cuatro brazos y el de "terminé" (ya instalados).
+- [ ] Desde el 1 de enero: rehacer los `.riv` de Faro y Glim, ya sin las sombras viejas.
+- [ ] Animar el café en los personajes de Rive (encargo posible para el animador).
+- [ ] Unir las reacciones del animador cuando entregue.
 - [ ] Campo `task` en la Glimo Spec (necesita RFC y visto bueno de Luis).
 - [ ] Que los personajes se miren al colaborar (`talkingTo`) y gestos por `world.activity`.
-- [ ] Conectar otras IA además de Claude Code (por MCP).
+- [ ] Conectar más IA, además de Claude Code y Codex.
 - [ ] Hacer más tranquilo el "!" cuando la IA lleva muchos minutos esperando.
 - [ ] Hallazgos de revisión sin resolver: las respuestas que lee `--read-questions` van a
       vitrinas en la nube, el `ask.json` compartido, y que al cerrar sesión se quite la
@@ -92,6 +143,23 @@ para mostrárselo a Luis. Si dice que no, se vuelve a `todo-junto`.
       Playwright (pedir permiso).
 - [ ] Electron y Rive son dependencias nuevas: necesitan un issue aceptado antes de subir
       al repo de Luis.
+
+## La batería de uso
+
+Ya se investigó dos veces (10 y 16 de diciembre). No repetirlo salvo que Claude Code cambie.
+
+- **Qué quiere Stiven**: un aviso cuando ya se usó cerca del 90%, y que le sirva a todo el
+  mundo, también a quien no usa la terminal.
+- **Claude Code**: el porcentaje solo llega a la barra de estado de la terminal. Los hooks no
+  lo traen y la app de escritorio no ejecuta esa barra (vigilado las dos veces).
+- **Decidido**: no depender de la barra de la terminal, porque a otra gente no le
+  funcionaría. Tampoco usar la llave privada de Claude.
+- **Lo que sí hay con Claude**: batería vacía cuando Claude Code avisa que se acabó el uso.
+- **Codex**: anota el porcentaje y la fecha de renovación en sus archivos de sesión, en la
+  PC (`rate_limits`). Se puede leer sin tokens, también con su app de escritorio.
+- **Cómo quedó en Codex**: batería con número al pasar el mouse, fija desde el 90% usado; dice
+  cuándo se renueva y avisa una sola vez por periodo, sin tapar una pregunta. Sin dato seguro
+  no sale. Solo se leen el porcentaje y la fecha (`apps/desktop/src/usage.ts`).
 
 ## Ideas para después
 
@@ -116,3 +184,5 @@ para mostrárselo a Luis. Si dice que no, se vuelve a `todo-junto`.
   Stiven.
 - Probar todo en local antes de proponer subirlo.
 - Máximo una prueba que gaste créditos de IA por verificación.
+- Las tareas grandes de código van a Codex; las pequeñas las hace Claude, que revisa todo.
+- Los ojos de Compa van lisos, sin puntos de brillo.

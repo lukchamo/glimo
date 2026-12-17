@@ -128,6 +128,7 @@ const PHRASES = {
     permission: 'Needs your permission',
     input: 'Needs your input',
     stop: 'Finished its turn',
+    background: 'Waiting for something running in the background',
     stopped: 'Stopped before finishing',
     stoppedNo: 'Stopped after your no',
     limit: 'Out of usage until the limit resets',
@@ -154,6 +155,7 @@ const PHRASES = {
     permission: 'Necesito tu permiso',
     input: 'Necesito un dato tuyo',
     stop: 'Terminé, te toca',
+    background: 'Espero a que termine algo en segundo plano',
     stopped: 'Me detuve antes de terminar',
     stoppedNo: 'Me detuve porque dijiste que no',
     limit: 'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
@@ -366,6 +368,23 @@ export function closingQuestion(input, { readQuestions = false, root = '' } = {}
 
 // ---------- event → status ----------
 
+/** Commands that stay up until someone stops them: nobody waits for a server to finish. */
+const STAYS_UP =
+  /(?:^|[\s:]|--)(?:dev|serve|server|start|watch|preview)(?![\w/-])|\btail\s+(?:-f|--follow)\b/i;
+
+/**
+ * Whether Claude Code closes the turn with work still running that will wake it up. The
+ * commands are only looked at here, on this computer: they are never sent.
+ */
+export function awaitsBackground(input) {
+  const tasks = Array.isArray(input.background_tasks) ? input.background_tasks : [];
+  return tasks.some(
+    (task) =>
+      task?.status === 'running' &&
+      !(task.type === 'shell' && STAYS_UP.test(String(task.command ?? ''))),
+  );
+}
+
 /**
  * Maps one Claude Code hook event to what the vitrina should show.
  * Returns a status ({ state, reason, say }), { remove: true } when the session ended,
@@ -425,6 +444,10 @@ export function statusFor(input, { detail = false, root = '', locale = 'en' } = 
       return null;
     }
     case 'Stop':
+      // The turn is over but the job is not: something it left running will wake it up.
+      if (awaitsBackground(input)) {
+        return { state: 'working', reason: 'background', say: say.background };
+      }
       return { state: 'done', reason: 'completed', say: say.stop };
     // The turn was cut short (Esc, a "no" that ends it, a rewind, or the service). Stop does
     // not run then, so without this the glim kept working forever. It did not finish: it

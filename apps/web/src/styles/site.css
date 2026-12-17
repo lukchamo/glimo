@@ -1601,6 +1601,56 @@ input[type="range"] {
   transform-origin: 50% 8%;
   -webkit-tap-highlight-color: transparent;
 }
+/* What is left of the AI's plan. Inside the character's box, which is always on the screen. */
+.float__battery {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid rgb(21 23 58 / 0.18);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.float__battery-track {
+  position: relative;
+  width: 20px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+.float__battery-track::after {
+  position: absolute;
+  top: 2px;
+  right: -4px;
+  width: 2px;
+  height: 3px;
+  border-radius: 0 2px 2px 0;
+  background: currentColor;
+  content: "";
+}
+.float__battery-track > span {
+  position: absolute;
+  inset: 1px;
+  transform-origin: left center;
+  border-radius: 1px;
+  background: #138b81;
+}
+.float__battery[data-tone="yellow"] .float__battery-track > span {
+  background: #bd8200;
+}
+.float__battery[data-tone="red"] .float__battery-track > span {
+  background: #c43c43;
+}
 .float__body[data-hold="drag"] {
   cursor: grabbing;
 }
@@ -2451,7 +2501,6 @@ input[type="range"] {
 .rive-character > canvas {
   display: block;
   opacity: 0;
-  transition: opacity 200ms ease-out;
 }
 .rive-character__still {
   position: absolute;
@@ -2460,11 +2509,8 @@ input[type="range"] {
   width: 52.7%;
   height: 84.3%;
   pointer-events: none;
-  transition: opacity 200ms ease-out;
 }
+/* One or the other, never a fade: both at once look like one character with four arms. */
 .rive-character[data-ready] > canvas {
   opacity: 1;
-}
-.rive-character[data-ready] > .rive-character__still {
-  opacity: 0;
 }

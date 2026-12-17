@@ -10,12 +10,20 @@ import { type Reaction, reactionBetween, taskFromStatus } from '@glimo/glim';
 import type { GlimoStatus } from '@glimo/spec';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { Character as Pick } from '../lib/characters';
-import { useCopy } from '../lib/i18n';
+import { useCopy, useLocale } from '../lib/i18n';
 import { motionOff } from '../lib/motion';
 import { createSwing } from '../lib/swing';
+import {
+  shouldWarnUsage,
+  type Usage,
+  usageLeft,
+  usageRenewal,
+  usageStaysVisible,
+} from '../lib/usage';
 import { useSettled } from '../lib/useSettled';
 import { Character } from './Character';
 import { PASTIMES, type Pastime } from './RiveCharacter';
+import { UsageBattery } from './UsageBattery';
 
 /** What the desktop app adds to the page (apps/desktop/src/preload.cts). Absent in a browser. */
 interface DesktopBridge {
@@ -33,6 +41,8 @@ interface DesktopBridge {
   onAvatar?(listener: (avatar: string) => void): () => void;
   /** Take a little walk; the app answers how many pixels (negative is left), 0 to stay. */
   stroll?(): Promise<number>;
+  /** Codex usage from local session files; older desktop apps do not provide it. */
+  usage?(): Promise<Usage | null>;
   /** Whether the mouse is over the character or its bubble: only then the window takes clicks. */
   solid?(on: boolean): void;
 }
@@ -44,7 +54,12 @@ declare global {
 }
 
 /** `stay`: you were away, so the character calls you and the bubble waits for the next status. */
-type News = { kind: 'done' | 'waiting' | 'tired'; text: string; id: string; stay: boolean };
+type News = {
+  kind: 'done' | 'waiting' | 'tired' | 'usage' | 'background';
+  text: string;
+  id: string;
+  stay: boolean;
+};
 
 /** How long "done" stays in the bubble; "it needs you" stays until it no longer does. */
 const DONE_BUBBLE_MS = 8000;
@@ -55,12 +70,12 @@ const LAND_MS = 360;
 const DIZZY_MS = 2400;
 /** Its centre of mass, as a share of its box: the body sits low in it. */
 const CENTER = { x: 0.5, y: 0.62 } as const;
-/** While nothing is going on, something to do (a walk or a pastime) every two to five minutes. */
-const STROLL_EVERY_MS = [120_000, 300_000] as const;
+/** While nothing is going on, something to do (a walk or a pastime) every half a minute or so. */
+const STROLL_EVERY_MS = [25_000, 60_000] as const;
 /** As long as the app takes to move the window (apps/desktop/src/stroll.ts). */
 const STROLL_MS = 1500;
 
-const isNews = (state: string): state is News['kind'] =>
+const isNews = (state: string): state is 'done' | 'waiting' | 'tired' =>
   state === 'done' || state === 'waiting' || state === 'tired';
 
 /**
@@ -97,11 +112,16 @@ export function FloatStage({
   who?: string;
 }) {
   const copy = useCopy();
+  const locale = useLocale();
   const shown = useSettled(agent);
   const [news, setNews] = useState<News | null>(null);
   const [reaction, setReaction] = useState<{ kind: Reaction | Pastime; id: number } | null>(null);
   const [hold, setHold] = useState<'drag' | 'fall' | 'land' | 'dizzy' | null>(null);
   const [walk, setWalk] = useState<{ side: 'left' | 'right'; id: number } | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [usageWarning, setUsageWarning] = useState<Usage | null>(null);
+  const [usageHover, setUsageHover] = useState(false);
+  const [usageFocus, setUsageFocus] = useState(false);
   const previous = useRef<GlimoStatus | undefined>(undefined);
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const body = useRef<HTMLButtonElement>(null);
@@ -139,6 +159,66 @@ export function FloatStage({
   const latest = useRef({ agent, copy });
   latest.current = { agent, copy };
   const key = agent ? `${agent.agent.id}|${agent.state}|${agent.updatedAt}` : '';
+  const usageActive = usageHover || usageFocus;
+  const codex = who?.toLowerCase() === 'codex';
+  const requestUsage = typeof window === 'undefined' ? undefined : window.glimoDesktop?.usage;
+  // A status change and entering or focusing the character each trigger one fresh reading.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are intentional refresh triggers.
+  useEffect(() => {
+    if (!codex || !requestUsage) {
+      setUsage(null);
+      return;
+    }
+    let current = true;
+    requestUsage().then(
+      (reading) => {
+        if (!current) return;
+        const valid =
+          reading && reading.resetsAt > Date.now() && reading.used >= 0 && reading.used <= 100
+            ? reading
+            : null;
+        setUsage(valid);
+        if (!valid) return;
+        let storage: Storage | undefined;
+        try {
+          storage = window.localStorage;
+        } catch {
+          /* blocked storage: still warn this run */
+        }
+        if (shouldWarnUsage(valid, storage)) setUsageWarning(valid);
+      },
+      () => {
+        if (current) setUsage(null);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [codex, key, usageActive, requestUsage]);
+
+  useEffect(() => {
+    if (!usage) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const expire = () => {
+      const remaining = usage.resetsAt - Date.now();
+      if (remaining <= 0) setUsage(null);
+      else timer = setTimeout(expire, Math.min(remaining, 2_147_000_000));
+    };
+    timer = setTimeout(expire, Math.min(usage.resetsAt - Date.now(), 2_147_000_000));
+    return () => clearTimeout(timer);
+  }, [usage]);
+
+  useEffect(() => {
+    if (!usageWarning || news) return;
+    const when = usageRenewal(usageWarning.resetsAt, locale);
+    setNews({
+      kind: 'usage',
+      text: copy.float.usageWarning(100 - usageLeft(usageWarning), when),
+      id: `usage-${usageWarning.resetsAt}`,
+      stay: false,
+    });
+    setUsageWarning(null);
+  }, [usageWarning, news, locale, copy]);
   useEffect(() => {
     const { agent: now, copy: text } = latest.current;
     const before = previous.current;
@@ -151,8 +231,16 @@ export function FloatStage({
       if (gesture === 'tool') lastTool.current = Date.now();
       setReaction({ kind: gesture, id: Date.now() });
     };
+    // Its turn is over but something still runs: it says so once, and does not call you.
+    if (now?.reason === 'background' && now.say) {
+      if (before && before.reason !== 'background') {
+        setNews({ kind: 'background', text: now.say, id: key, stay: false });
+      }
+      return playGesture();
+    }
     if (!now || !isNews(now.state)) {
-      setNews(null);
+      // The usage warning is not about this status: it keeps its few seconds.
+      setNews((shown) => (shown?.kind === 'usage' ? shown : null));
       return playGesture();
     }
     const kind = now.state;
@@ -190,8 +278,11 @@ export function FloatStage({
   }, [calling]);
 
   useEffect(() => {
-    if (news?.kind !== 'done' || news.stay) return;
-    const timer = setTimeout(() => setNews(null), DONE_BUBBLE_MS);
+    if (!news || news.stay || news.kind === 'waiting' || news.kind === 'tired') return;
+    const timer = setTimeout(
+      () => setNews((current) => (current?.id === news.id ? null : current)),
+      DONE_BUBBLE_MS,
+    );
     return () => clearTimeout(timer);
   }, [news]);
 
@@ -208,7 +299,9 @@ export function FloatStage({
   // Now and then, while it has nothing to tell you, it does something: a few steps to one
   // side (only on the desktop, which can move its window) or a pastime: it stretches, looks
   // around or yawns. Never while you hold it, while it calls you, or if you prefer less motion.
-  const resting = agent !== undefined && (shown ?? agent.state) === 'idle' && !news?.stay && !hold;
+  // Also while it only waits for something running in the background (the runner's reason).
+  const free = (shown ?? agent?.state) === 'idle' || agent?.reason === 'background';
+  const resting = agent !== undefined && free && !news?.stay && !hold;
   // biome-ignore lint/correctness/useExhaustiveDependencies: after a walk or a reaction, the next one is counted from then.
   useEffect(() => {
     const stroll = window.glimoDesktop?.stroll;
@@ -341,9 +434,15 @@ export function FloatStage({
     if (agent) react('nod');
   };
 
-  const label = agent
-    ? `${agent.agent.name}: ${agent.say ?? ''}`.trim()
-    : (who ?? copy.vitrina.empty);
+  const usageLabel = usage
+    ? copy.float.usageLeft(usageLeft(usage), usageRenewal(usage.resetsAt, locale))
+    : '';
+  const label = [
+    agent ? `${agent.agent.name}: ${agent.say ?? ''}`.trim() : (who ?? copy.vitrina.empty),
+    usageLabel,
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   return (
     <div className="float__stage">
@@ -352,6 +451,12 @@ export function FloatStage({
           <p key={news.id} className="float__bubble" data-kind={news.kind}>
             {who && <span className="float__who">{who}</span>}
             {news.text}
+          </p>
+        )}
+        {!news && !hold && usageActive && usageLabel && (
+          // Already in the character's label: not read out again each time the mouse passes.
+          <p className="float__bubble" aria-hidden="true">
+            {usageLabel}
           </p>
         )}
       </div>
@@ -368,7 +473,14 @@ export function FloatStage({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={onClick}
+        onMouseEnter={() => setUsageHover(true)}
+        onMouseLeave={() => setUsageHover(false)}
+        onFocus={() => setUsageFocus(true)}
+        onBlur={() => setUsageFocus(false)}
       >
+        {usage && !hold && (usageActive || usageStaysVisible(usage)) && (
+          <UsageBattery usage={usage} />
+        )}
         {hold === 'dizzy' && (
           // Three little stars circling its head while it gets its balance back.
           <span className="float__dizzy" aria-hidden="true">

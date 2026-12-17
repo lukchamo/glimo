@@ -100,6 +100,7 @@ If your commands carry secrets, leave `--detail` off.
 | `Notification` `permission_prompt`    | The prompt has waited about six seconds    | `waiting`  | `awaiting-approval` | Needs your permission            |
 | `Notification` `elicitation_dialog`   | An MCP server asks you for input           | `waiting`  | `input-required`    | Needs your input                 |
 | `Stop`                                | Claude finishes its turn                   | `done`     | `completed`         | Finished its turn                |
+| `Stop` with `background_tasks`        | The turn ends, but a task still runs       | `working`  | `background`        | Waiting for something running in the background |
 | `Interrupt`                           | The turn is cut short (Esc, a rewind)      | `idle`     | `idle`              | Stopped before finishing         |
 | `Interrupt` `permission_denied`       | Your "no" ends the turn                    | `idle`     | `idle`              | Stopped after your no            |
 | `StopFailure` `rate_limit`            | The turn ended on a rate limit             | `tired`    | `rate-limited`      | Hit a rate limit                 |
@@ -270,6 +271,10 @@ right-clicking it; its AI stays connected.
 | `Interrupt`         | Resting: it stopped before finishing                 |
 | `SessionEnd`        | The glim leaves                                      |
 
-Codex has no `Notification` or `StopFailure`, so running out of usage does not show yet.
-Approving from the vitrina is for Claude Code only. Source:
+Codex has no `Notification` or `StopFailure`, so running out of usage does not change its
+status yet. In Glimo's desktop app, Codex's character can show the remaining usage in a
+battery and give a one-time warning when 90% is used. Glimo reads the ends of the 20 most
+recently modified files under `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`) and takes
+only the usage percentage and reset time from Codex's token-count readings. Conversation
+content stays on this computer. Approving from the vitrina is for Claude Code only. Source:
 [Codex hooks](https://developers.openai.com/codex/hooks).

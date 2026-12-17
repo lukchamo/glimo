@@ -159,8 +159,8 @@ export function RiveCharacter({
       if (!loaded) return;
       if (!holdsCharacter(element)) repaint(player, element);
       // Checked on the next frame, once the player has drawn again. Once it has held the
-      // character it stays shown: hiding it again would bring the still drawing back behind
-      // the moving one.
+      // character it stays shown, and the still drawing is gone for good: the two together
+      // look like one character with four arms.
       requestAnimationFrame(() => {
         if (rive.current !== player || !holdsCharacter(element)) return;
         setReady(true);
@@ -241,18 +241,20 @@ export function RiveCharacter({
       style={{ width: size, height: size }}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     >
-      <img
-        className="rive-character__still"
-        src={art.still}
-        alt=""
-        draggable={false}
-        style={{
-          left: `${art.box.left}%`,
-          top: `${art.box.top}%`,
-          width: `${art.box.width}%`,
-          height: `${art.box.height}%`,
-        }}
-      />
+      {!ready && (
+        <img
+          className="rive-character__still"
+          src={art.still}
+          alt=""
+          draggable={false}
+          style={{
+            left: `${art.box.left}%`,
+            top: `${art.box.top}%`,
+            width: `${art.box.width}%`,
+            height: `${art.box.height}%`,
+          }}
+        />
+      )}
       <canvas
         ref={canvas}
         width={size * 2}

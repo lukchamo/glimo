@@ -56,6 +56,32 @@ describe('the tool kind, for the glim’s gestures', () => {
   });
 });
 
+describe('closing a turn with work in the background', () => {
+  const running = (extra) => ({ id: '1', type: 'shell', status: 'running', ...extra });
+  const stop = (...background_tasks) => statusFor(event('Stop', { background_tasks }));
+
+  it('is still at it, and never says what is running', () => {
+    const status = stop(running({ command: 'codex exec secret', description: 'secret' }));
+    expect(status).toMatchObject({ state: 'working', reason: 'background' });
+    expect(JSON.stringify(status)).not.toContain('secret');
+    expect(stop(running({ type: 'subagent' })).state).toBe('working');
+  });
+
+  it('is done when nothing is left, or only something that never ends', () => {
+    expect(statusFor(event('Stop')).state).toBe('done');
+    expect(stop().state).toBe('done');
+    expect(stop(running({ status: 'completed', command: 'build' })).state).toBe('done');
+    expect(stop(running({ command: 'pnpm dev' })).state).toBe('done');
+    expect(stop(running({ command: 'tail -f app.log' })).state).toBe('done');
+    // A path is not a server.
+    expect(stop(running({ command: 'codex exec - 2>/dev/null' })).state).toBe('working');
+    expect(stop(running({ command: 'pnpm build | tail -5' })).state).toBe('working');
+    expect(stop(running({ command: 'pnpm dev' }), running({ command: 'pnpm test' })).state).toBe(
+      'working',
+    );
+  });
+});
+
 describe('running out of usage', () => {
   it('is an empty battery until the limit resets, and never says the error', () => {
     const limit = statusFor(

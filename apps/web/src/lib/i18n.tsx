@@ -212,6 +212,9 @@ const en = {
     },
     done: 'Done, your turn',
     needsYou: 'I need you for a moment',
+    usageLeft: (percent: number, when: string) => `${percent}% of usage left. Renews ${when}`,
+    usageWarning: (percent: number, when: string) =>
+      `I have used ${percent}% of my limit. It renews ${when}`,
     outOfUsage: "I ran out of usage for now. I'll be back when your limit resets",
   },
   // The desktop app's own window: pick the character, see who is connected, the room.
@@ -547,6 +550,10 @@ const es: Dict = {
     },
     done: 'Terminé, te toca',
     needsYou: 'Te necesito un momento',
+    usageLeft: (percent: number, when: string) =>
+      `Me queda el ${percent}% de uso. Se renueva ${when}`,
+    usageWarning: (percent: number, when: string) =>
+      `Ya usé el ${percent}% de mi límite. Se renueva ${when}`,
     outOfUsage: 'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
   },
   desk: {
