@@ -115,6 +115,10 @@ describe('a character for each AI', () => {
     expect(onScreen(characters, { claude: false, codex: true })).toEqual(['codex']);
     expect(onScreen(characters, { claude: false, codex: false })).toEqual(['claude']);
     expect(onScreen(characters, null)).toEqual(['claude']);
+    // Every AI disconnected by the person: no character stays, not even Claude's asleep.
+    expect(onScreen(characters, { claude: false, codex: false }, true)).toEqual([]);
+    expect(onScreen(characters, { claude: false, codex: true }, true)).toEqual(['codex']);
+    expect(onScreen(characters, null, true)).toEqual(['claude']);
     characters.claude.shown = false;
     expect(onScreen(characters, { claude: true, codex: true })).toEqual(['codex']);
   });

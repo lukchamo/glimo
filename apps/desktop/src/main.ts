@@ -439,7 +439,7 @@ const pageOf = ({ vitrina, settings, own }: Stage, who: Ai) =>
 
 /** Opens the characters that should be on the screen and closes the ones that should not. */
 function arrange(stage: Stage): void {
-  const wanted = onScreen(stage.settings.characters, aisState());
+  const wanted = onScreen(stage.settings.characters, aisState(), stage.settings.welcomed);
   for (const who of wanted) {
     if (!stage.floats.has(who)) stage.floats.set(who, createWindow(stage, who));
   }
@@ -1049,7 +1049,12 @@ if (hookAt !== -1) {
   // The tray keeps the app alive when you took every character off the screen; closing their
   // windows from outside ends it.
   app.on('window-all-closed', () => {
-    if (stage && onScreen(stage.settings.characters, aisState()).length === 0) return;
+    if (
+      stage &&
+      onScreen(stage.settings.characters, aisState(), stage.settings.welcomed).length === 0
+    ) {
+      return;
+    }
     app.quit();
   });
 }

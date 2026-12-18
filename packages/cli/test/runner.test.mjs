@@ -11,6 +11,7 @@ import {
   lastQuestion,
   loadSettings,
   safeQuestion,
+  statusAtEnd,
   statusFor,
   toolKind,
   toolPhrase,
@@ -65,6 +66,25 @@ describe('closing a turn with work in the background', () => {
     expect(status).toMatchObject({ state: 'working', reason: 'background' });
     expect(JSON.stringify(status)).not.toContain('secret');
     expect(stop(running({ type: 'subagent' })).state).toBe('working');
+  });
+
+  it('keeps a closing question for the real end while background work runs', () => {
+    const question = {
+      ...event('Stop', {
+        background_tasks: [running({ command: 'codex exec' })],
+        last_assistant_message: 'Should I continue?',
+      }),
+    };
+    const settings = { readQuestions: true };
+    expect(statusAtEnd(question, settings)).toMatchObject({
+      state: 'working',
+      reason: 'background',
+    });
+    expect(statusAtEnd({ ...question, background_tasks: [] }, settings)).toMatchObject({
+      state: 'waiting',
+      reason: 'input-required',
+      say: 'Should I continue?',
+    });
   });
 
   it('is done when nothing is left, or only something that never ends', () => {

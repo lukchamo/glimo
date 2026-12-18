@@ -366,6 +366,17 @@ export function closingQuestion(input, { readQuestions = false, root = '' } = {}
   );
 }
 
+/** Pick the closing status without consuming a question while background work can resume. */
+export function statusAtEnd(input, settings, options = {}) {
+  const question =
+    input.hook_event_name === 'Stop' && awaitsBackground(input)
+      ? null
+      : closingQuestion(input, { readQuestions: settings.readQuestions, root: options.root });
+  return question
+    ? { state: 'waiting', reason: 'input-required', say: question }
+    : statusFor(input, options);
+}
+
 // ---------- event → status ----------
 
 /** Commands that stay up until someone stops them: nobody waits for a server to finish. */
@@ -961,10 +972,7 @@ export async function run(input, settings, env = process.env) {
   const event = input.hook_event_name;
   const root = (settings.app !== 'codex' && env.CLAUDE_PROJECT_DIR) || input.cwd || '';
   const options = { detail: settings.detail, root, locale: settings.locale };
-  const question = closingQuestion(input, { readQuestions: settings.readQuestions, root });
-  const status = question
-    ? { state: 'waiting', reason: 'input-required', say: question }
-    : statusFor(input, options);
+  const status = statusAtEnd(input, settings, options);
   if (!status) return;
 
   const dir = openSession(settings, input);

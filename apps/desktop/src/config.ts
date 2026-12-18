@@ -190,13 +190,16 @@ export function pickCharacter(
 
 /**
  * Whose characters are on the screen: one for each connected AI, less the ones the person
- * took off. With nothing connected yet, Claude Code's waits there, asleep. `connected` is
- * null for a project's vitrina, which has a single character for everything.
+ * took off. Before the first connection, Claude Code's waits there, asleep; once the person
+ * has disconnected every AI, none stays (`welcomed`). `connected` is null for a project's
+ * vitrina, which has a single character for everything.
  */
 export function onScreen(
   characters: Settings['characters'],
   connected: Record<Ai, boolean> | null,
+  welcomed = false,
 ): Ai[] {
+  if (welcomed && connected && !AIS.some((who) => connected[who])) return [];
   return slots(connected).filter((who) => characters[who].shown);
 }
 

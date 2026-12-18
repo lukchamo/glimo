@@ -108,8 +108,17 @@ export default function DeskPage({ path }: { path: string }) {
     flush();
     setPicked(ai);
   };
-  const toggleShown = () => {
-    if (character) window.glimoApp?.set({ who, shown: !character.shown });
+  /** Each AI's character goes on and off the screen by itself: one switch each. */
+  const toggleShown = (ai: Ai) => {
+    const now = choice?.characters[ai];
+    if (!now) return;
+    setChoice((current) => {
+      if (!current) return current;
+      const characters = { ...current.characters };
+      characters[ai] = { ...characters[ai], shown: !now.shown };
+      return { ...current, characters };
+    });
+    window.glimoApp?.set({ who: ai, shown: !now.shown });
   };
   const pickScale = (scale: number) => {
     setChoice((current) => (current ? { ...current, scale } : current));
@@ -176,27 +185,34 @@ export default function DeskPage({ path }: { path: string }) {
             scale={choice.scale}
             onChange={pickAvatar}
           />
-          <div className="desk__shown">
-            <span className="desk__ai-text">
-              <span className="desk__ai-name" id="desk-shown">
-                {copy.desk.shown}
-              </span>
-              <span className="desk__shown-about" id="desk-shown-about">
-                {character.shown ? copy.desk.shownHint : copy.desk.hiddenHint}
-              </span>
-            </span>
-            <button
-              type="button"
-              role="switch"
-              className="desk__switch"
-              aria-checked={character.shown}
-              aria-labelledby="desk-shown"
-              aria-describedby="desk-shown-about"
-              onClick={toggleShown}
-            >
-              <span className="desk__switch-thumb" aria-hidden="true" />
-            </button>
-          </div>
+          <ul className="desk__shown-list">
+            {AIS.filter((ai) => choice.slots.includes(ai.id)).map((ai) => {
+              const shown = choice.characters[ai.id].shown;
+              return (
+                <li key={ai.id} className="desk__shown">
+                  <span className="desk__ai-text">
+                    <span className="desk__ai-name" id={`desk-shown-${ai.id}`}>
+                      {choice.slots.length > 1 ? copy.desk.shownOf(ai.name) : copy.desk.shown}
+                    </span>
+                    <span className="desk__shown-about" id={`desk-shown-about-${ai.id}`}>
+                      {shown ? copy.desk.shownHint : copy.desk.hiddenHint}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    className="desk__switch"
+                    aria-checked={shown}
+                    aria-labelledby={`desk-shown-${ai.id}`}
+                    aria-describedby={`desk-shown-about-${ai.id}`}
+                    onClick={() => toggleShown(ai.id)}
+                  >
+                    <span className="desk__switch-thumb" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
           <fieldset className="desk__sizes" style={{ ['--size-at' as string]: sizeIndex }}>
             <legend className="sr-only">{copy.desk.size}</legend>
             <span className="desk__sizes-label" aria-hidden="true">

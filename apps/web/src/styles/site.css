@@ -2165,6 +2165,16 @@ input[type="range"] {
   border-radius: var(--r-md);
   background: rgb(9 12 80 / 0.35);
 }
+.desk__shown-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.desk__shown-list > .desk__shown {
+  margin-top: 0;
+}
 .desk__shown-about {
   font-size: 0.8125rem;
   color: var(--on-ultramar);
@@ -2387,6 +2397,35 @@ input[type="range"] {
 :root[data-glim-motion="off"] .turntable__seat,
 :root[data-glim-motion="off"] .desk__sizes-pill {
   transition: none;
+}
+
+@media (min-width: 880px) {
+  .desk {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 14fr);
+    column-gap: 24px;
+    max-width: 1200px;
+  }
+
+  .desk__head {
+    grid-column: 1 / -1;
+  }
+
+  .desk__hero {
+    grid-column: 1;
+    grid-row: 2 / span 3;
+    align-self: start;
+  }
+
+  .desk__part {
+    grid-column: 2;
+  }
+}
+
+@media (min-width: 880px) and (min-height: 700px) {
+  .desk__hero {
+    position: sticky;
+    top: 14px;
+  }
 }
 
 .room {

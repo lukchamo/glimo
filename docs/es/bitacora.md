@@ -18,7 +18,7 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 | --- | --- |
 | `lukchamo/glimo` (repo de Luis) | El proyecto original. No se toca hasta que Luis dé acceso. |
 | `pundum/glimo` (copia privada, remoto `mio`) | Nuestro trabajo. Los PR van a la rama `dev`. |
-| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.6. |
+| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.8. |
 | `pundum/glimo-beta` (privado) | Betas viejas (1 a 4). |
 | Rama `todo-junto` | Copia de seguridad: todo lo hecho hasta el 10 de diciembre, en un commit. |
 | Rama `prueba-rive` | Nuestra línea de trabajo: Rive, los cinco personajes y Codex. Se une a `dev` por PR. |
@@ -27,6 +27,31 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 
 Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va en su sección.
 
+- **17 dic** · Beta 8: menú en dos columnas, un "En pantalla" por IA, sin personaje al desconectar
+  todas las IA y Compa esperando mientras trabaja Codex. Commit en `prueba-rive`, subido a la copia
+  privada, publicado en `glimo-app` e instalado en la PC de Stiven.
+- **17 dic** · Con trabajo en segundo plano, el globito mostraba la pregunta final de Claude en
+  vez de la espera. Ahora gana la espera y la pregunta sale al terminar de verdad. Lo hizo Codex
+  (unos 24 000 tokens); revisado, 88 pruebas pasan. Stiven lo aprueba así; el instalador queda para después.
+- **17 dic** · Menú no responsive: bien de 360 a 560 px, pero en ventanas anchas se queda en una
+  columna de 560 px. Codex lo hizo (solo CSS): dos columnas desde 880 px; Claude ajustó una línea para que la columna derecha no quede angosta. Probado de 360 a 1920 px, sin instalar.
+- **17 dic** · Regla escrita en CLAUDE.local.md: programa Codex; Claude solo hace cambios mínimos
+  (un texto, un color, una línea). Los arreglos del 16 y 17 de diciembre los programó Claude.
+- **17 dic** · Menú: un "En pantalla" por IA ("Claude Code en pantalla", "Codex en pantalla"),
+  uno debajo del otro, en vez de uno solo que cambiaba según la IA elegida arriba. En local.
+- **17 dic** · Portada de `glimo-app` al día: beta 7, Codex y la diferencia entre "En pantalla" y
+  desconectar una IA.
+- **17 dic** · Beta 7 publicada en `pundum/glimo-app` (Claude Code y Codex) e instalada en la PC de
+  Stiven. Versión de la app: 0.1.0-beta.7. Sin commit todavía.
+- **17 dic** · Menú: al desconectar las dos IA volvía a salir Claude dormido (y se iba al
+  conectar Codex). Ahora, si Stiven las desconecta todas, no queda ningún personaje. En local,
+  instalado. Ojo: "En pantalla" oculta al personaje; los interruptores de cada IA la desconectan.
+- **17 dic** · La compra de Rive queda para después. Ahora: arreglar errores del menú de Glimo.
+- **16 dic** · Stiven ya no ve los cuatro brazos. Le aprobaron comprar Rive: se recomienda Cadet
+  (9 dólares al mes por persona, 500 publicaciones al mes, sin la pantalla de Rive al inicio).
+  Después de comprar: rehacer los cinco `.riv` y abrir el PR a `dev`.
+- **16 dic** · Guardado en un commit en `prueba-rive` (`fbf46f0`): batería de Codex, Codex abierto,
+  espera en segundo plano y cuatro brazos. Subido a la copia privada, sin PR.
 - **16 dic** · Codex no salía si solo estaba abierto (sus avisos llegan al escribirle). Ahora
   Glimo nota que está abierto y lo muestra "Listo"; y no llama a Stiven mientras usa Codex.
   El globito también avisa la espera en segundo plano. Instalado; Stiven ve la Estrella despierta.
@@ -95,7 +120,7 @@ para mostrárselo a Luis. Si dice que no, se vuelve a `todo-junto`.
 
 - **Rive** (rive.app): el motor dibuja y anima; su CLI deja que Claude escriba las
   animaciones como texto (RML) y las revise con capturas. Plan gratis: el archivo lleva la
-  marca de Rive. Sin marca: plan Cadet, 17 dólares al mes por persona.
+  marca de Rive. Sin marca: plan Cadet, 9 dólares al mes por persona (precio de la página el 16 de diciembre).
 - **Recraft** (recraft.ai): genera dibujos vectoriales (SVG). Plan gratis: los dibujos son
   públicos y no se pueden usar comercialmente; sirven para la prueba. Con derechos: plan
   Basic, unos 10 dólares al mes. Conectado a Claude por su conector (MCP).
@@ -127,9 +152,7 @@ para mostrárselo a Luis. Si dice que no, se vuelve a `todo-junto`.
 - [ ] Antes de vender Glimo: la cabeza, los ojos, el cuerpo y la barriga de Compa siguen
       siendo formas de Recraft (plan gratis, sin uso comercial). Redibujarlos o revisar la
       licencia.
-- [ ] Batería de uso de Codex: que Stiven la vea (ya instalada) y guardarla en un commit.
-- [ ] Que Stiven confirme el arreglo de los cuatro brazos y el de "terminé" (ya instalados).
-- [ ] Desde el 1 de enero: rehacer los `.riv` de Faro y Glim, ya sin las sombras viejas.
+- [ ] Cuando Stiven compre Rive Cadet: rehacer los cinco `.riv` (Faro y Glim sin las sombras viejas, todos sin la pantalla de Rive) y abrir el PR de `prueba-rive` a `dev`.
 - [ ] Animar el café en los personajes de Rive (encargo posible para el animador).
 - [ ] Unir las reacciones del animador cuando entregue.
 - [ ] Campo `task` en la Glimo Spec (necesita RFC y visto bueno de Luis).
