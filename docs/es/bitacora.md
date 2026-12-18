@@ -18,7 +18,7 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 | --- | --- |
 | `lukchamo/glimo` (repo de Luis) | El proyecto original. No se toca hasta que Luis dé acceso. |
 | `pundum/glimo` (copia privada, remoto `mio`) | Nuestro trabajo. Los PR van a la rama `dev`. |
-| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.10. |
+| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.11. |
 | `pundum/glimo-beta` (privado) | Betas viejas (1 a 4). |
 | Rama `todo-junto` | Copia de seguridad: todo lo hecho hasta el 10 de diciembre, en un commit. |
 | Rama `prueba-rive` | Nuestra línea de trabajo: Rive, los cinco personajes y Codex. Se une a `dev` por PR. |
@@ -33,7 +33,7 @@ Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va
   primeras rompían la mesa y la libreta). A Stiven le gustó el rumbo; pulido: mesa que crece y
   se centra, sala que llena su espacio, y en ventanas bajas (menos de 760 px) la sala se oculta y la lista usa ese lugar. Colores: se
   probaron 8 combinaciones y Stiven eligió negro tinta con blanco (sin azul ni amarillo en el menú). Pasan 101 pruebas. Instalado en la PC de Stiven el
-  2026-12-17 a las 11:37 p. m. (beta 10 local, sin publicar); a Stiven le gustó. Sin commit.
+  2026-12-17 a las 11:37 p. m. (beta 10 local, sin publicar); a Stiven le gustó. Commit b2a139b; publicado como beta 11.
 - **17 dic** · Beta 10: personajes nítidos en el menú y sesiones ya abiertas seguidas en vivo. Commit
   en `prueba-rive`, subido a la copia privada y publicado en `glimo-app` para el amigo de Stiven.
 - **17 dic** · Stiven confirma que Compa ya dice que espera algo en segundo plano. Beta 10 de prueba
