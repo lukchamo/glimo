@@ -14,19 +14,20 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 
 ## Dónde está cada cosa
 
-| Lugar | Qué tiene |
-| --- | --- |
-| `lukchamo/glimo` (repo de Luis) | El proyecto original. No se toca hasta que Luis dé acceso. |
-| `pundum/glimo` (copia privada, remoto `mio`) | Nuestro trabajo. Los PR van a la rama `dev`. |
-| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.11. |
-| `pundum/glimo-beta` (privado) | Betas viejas (1 a 4). |
-| Rama `todo-junto` | Copia de seguridad: todo lo hecho hasta el 10 de diciembre, en un commit. |
-| Rama `prueba-rive` | Nuestra línea de trabajo: Rive, los cinco personajes y Codex. Se une a `dev` por PR. |
+| Lugar                                        | Qué tiene                                                                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `lukchamo/glimo` (repo de Luis)              | El proyecto original. Desde el 18 dic, Luis aceptó recibir el trabajo por pull request desde la copia pública `pundum/glimo-luis`. |
+| `pundum/glimo` (copia privada, remoto `mio`) | Nuestro trabajo. Los PR van a la rama `dev`.                                                                                       |
+| `pundum/glimo-app` (público)                 | Solo el instalador, para amigos. Última: v0.1.0-beta.11.                                                                           |
+| `pundum/glimo-beta` (privado)                | Betas viejas (1 a 4).                                                                                                              |
+| Rama `todo-junto`                            | Copia de seguridad: todo lo hecho hasta el 10 de diciembre, en un commit.                                                          |
+| Rama `prueba-rive`                           | Nuestra línea de trabajo: Rive, los cinco personajes y Codex. Se une a `dev` por PR.                                               |
 
 ## Línea de tiempo
 
 Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va en su sección.
 
+- **18 dic** · Luis dio el visto bueno: todo el trabajo (Rive, animaciones, app de escritorio, subagentes, frases, bitácora) va a su repo en un pull request desde una copia pública en la cuenta de Stiven (`pundum/glimo-luis`), porque solo tenemos permiso de lectura en su repo. Antes se arreglaron 2 tablas mal alineadas que harían fallar el lint.
 - **18 dic** · Commit de todo lo del día (taller, subagentes, movimientos y poses del menú, frases variadas). Antes, revisión de código: 2 arreglos (la frase variada se repetía igual en cada turno; al cambiar de IA el menú repetía la entrada). Revisión de simplificación: arreglos pequeños hechos por Claude; quedan para Codex, si se quiere, ordenar cómo se eligen las frases en el aviso, que la entrada y las llegadas del menú no dependan de temporizadores y unificar las reglas de movimiento reducido del CSS.
 - **18 dic** · Las frases ya no son siempre las mismas: cada cosa que dice el personaje (avisos de Claude Code y Codex, y el globito del flotante) tiene 3 formas con el mismo sentido; se elige al cambiar de estado y se mantiene mientras dure, así no hay más avisos a la vitrina. Las preguntas de Claude Code no se tocan (son su texto real). Codex en 1 vuelta; Claude reescribió las frases que sonaban a robot. Pasan 95 + 72 + 108 pruebas. Regla nueva en CLAUDE.local.md: hablarle a Stiven solo en español. Al armar el instalador salieron 2 errores de tipos que dejó Codex (las pruebas no los ven); los corrigió Claude y desde ahora se corre pnpm typecheck antes de cada instalador. Instalado el 18 dic a las 6:00 p. m. (también las poses y la entrada del menú, desde las 4:36 p. m.). Sin commit.
 - **18 dic** · Stiven no notaba los movimientos del menú y veía a los personajes de la mesa hacer todos lo mismo. Revisado dentro de la ventana real (Glimo abierto con puerto de depuración desde su terminal): sí estaban vivos, pero el reposo iba en coro y la entrada era muy tenue y en parte ocurría antes de verse la ventana. Codex: cada personaje con su propia pose (inclinación fija; el del frente derecho) y sus pasatiempos (estirarse, mirar, bostezar) en momentos distintos, nunca dos a la vez; entrada más visible (la mesa, los personajes uno tras otro, las secciones 01-03) que espera a que la ventana se vea y se repite al volver a abrirla; puntito en vivo y de estado más visibles. Pasan 107 pruebas; visto en el navegador normal y reducido. Sin commit.

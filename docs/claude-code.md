@@ -89,24 +89,24 @@ If your commands carry secrets, leave `--detail` off.
 
 ## Events and states
 
-| Claude Code event                     | When                                       | State      | Reason              | The glim says                    |
-| ------------------------------------- | ------------------------------------------ | ---------- | ------------------- | -------------------------------- |
-| `SessionStart`                        | A session starts, resumes or is cleared    | `idle`     | `idle`              | Ready for a task                 |
-| `UserPromptSubmit`                    | You send a prompt                          | `thinking` | `queued`            | Got a new task                   |
-| `PreToolUse`                          | A tool is about to run                     | `working`  | `working`           | A phrase for the kind of tool    |
-| `PreToolUse` for `AskUserQuestion`    | Claude asks you a question                 | `waiting`  | `input-required`    | Has a question for you           |
-| `PreToolUse` for `ExitPlanMode`       | A plan is ready                            | `waiting`  | `awaiting-approval` | Has a plan ready for your review |
-| `PermissionRequest`                   | Claude Code is about to ask for permission | `waiting`  | `awaiting-approval` | Needs your permission            |
-| `Notification` `permission_prompt`    | The prompt has waited about six seconds    | `waiting`  | `awaiting-approval` | Needs your permission            |
-| `Notification` `elicitation_dialog`   | An MCP server asks you for input           | `waiting`  | `input-required`    | Needs your input                 |
-| `Stop`                                | Claude finishes its turn                   | `done`     | `completed`         | Finished its turn                |
+| Claude Code event                     | When                                       | State      | Reason              | The glim says                                   |
+| ------------------------------------- | ------------------------------------------ | ---------- | ------------------- | ----------------------------------------------- |
+| `SessionStart`                        | A session starts, resumes or is cleared    | `idle`     | `idle`              | Ready for a task                                |
+| `UserPromptSubmit`                    | You send a prompt                          | `thinking` | `queued`            | Got a new task                                  |
+| `PreToolUse`                          | A tool is about to run                     | `working`  | `working`           | A phrase for the kind of tool                   |
+| `PreToolUse` for `AskUserQuestion`    | Claude asks you a question                 | `waiting`  | `input-required`    | Has a question for you                          |
+| `PreToolUse` for `ExitPlanMode`       | A plan is ready                            | `waiting`  | `awaiting-approval` | Has a plan ready for your review                |
+| `PermissionRequest`                   | Claude Code is about to ask for permission | `waiting`  | `awaiting-approval` | Needs your permission                           |
+| `Notification` `permission_prompt`    | The prompt has waited about six seconds    | `waiting`  | `awaiting-approval` | Needs your permission                           |
+| `Notification` `elicitation_dialog`   | An MCP server asks you for input           | `waiting`  | `input-required`    | Needs your input                                |
+| `Stop`                                | Claude finishes its turn                   | `done`     | `completed`         | Finished its turn                               |
 | `Stop` with `background_tasks`        | The turn ends, but a task still runs       | `working`  | `background`        | Waiting for something running in the background |
-| `Interrupt`                           | The turn is cut short (Esc, a rewind)      | `idle`     | `idle`              | Stopped before finishing         |
-| `Interrupt` `permission_denied`       | Your "no" ends the turn                    | `idle`     | `idle`              | Stopped after your no            |
-| `StopFailure` `rate_limit`            | The turn ended on a rate limit             | `tired`    | `rate-limited`      | Hit a rate limit                 |
-| `StopFailure` `authentication_failed` | The turn ended because the sign-in failed  | `blocked`  | `auth-error`        | Needs you to sign in again       |
-| `StopFailure`, anything else          | The turn ended on another API error        | `blocked`  | `failed`            | Stopped by an API error          |
-| `SessionEnd`                          | The session ends                           |            |                     | The glim leaves the vitrina      |
+| `Interrupt`                           | The turn is cut short (Esc, a rewind)      | `idle`     | `idle`              | Stopped before finishing                        |
+| `Interrupt` `permission_denied`       | Your "no" ends the turn                    | `idle`     | `idle`              | Stopped after your no                           |
+| `StopFailure` `rate_limit`            | The turn ended on a rate limit             | `tired`    | `rate-limited`      | Hit a rate limit                                |
+| `StopFailure` `authentication_failed` | The turn ended because the sign-in failed  | `blocked`  | `auth-error`        | Needs you to sign in again                      |
+| `StopFailure`, anything else          | The turn ended on another API error        | `blocked`  | `failed`            | Stopped by an API error                         |
+| `SessionEnd`                          | The session ends                           |            |                     | The glim leaves the vitrina                     |
 
 `waiting` and `blocked` are the two states the vitrina puts first, and the two that send a
 notification to your phone when you turned notifications on there.
