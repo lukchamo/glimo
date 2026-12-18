@@ -59,7 +59,7 @@ import {
   windowSize,
 } from './config.js';
 import { type Local, type LocalStatus, newLocal, parseLocal, startLocal } from './local.js';
-import { frontApp, isAway, watchFront } from './presence.js';
+import { frontApp, fullscreenEnded, isAway, watchFront, watchFullscreen } from './presence.js';
 import { openSessions, type Runner, seedStatuses } from './sessions.js';
 import { planStroll, STEP_MIN, STROLL_MS, strollAt } from './stroll.js';
 import { readUsage } from './usage.js';
@@ -285,8 +285,7 @@ function createWindow(stage: Stage, who: Ai): BrowserWindow {
   // the same value does nothing, so it goes off and on.
   const keepOnTop = () => {
     if (win.isDestroyed()) return;
-    win.setAlwaysOnTop(false);
-    if (settings.onTop) win.setAlwaysOnTop(true, 'floating');
+    reassertOnTop(win, settings);
   };
   win.on('show', () => setTimeout(keepOnTop, ON_TOP_DELAY_MS));
 
@@ -324,6 +323,7 @@ function createWindow(stage: Stage, who: Ai): BrowserWindow {
     stopWatching();
     stopStroll();
     if (stage.floats.get(who) === win) stage.floats.delete(who);
+    if (activeStage === stage) syncFullscreenWatch(stage);
   });
 
   // Right-click the character: whose it is, and a way to take it off the screen.
@@ -446,6 +446,7 @@ function arrange(stage: Stage): void {
   for (const [who, win] of [...stage.floats]) {
     if (!wanted.includes(who)) win.destroy();
   }
+  syncFullscreenWatch(stage);
 }
 
 /** Puts an AI's character on the screen or takes it off. Its AI stays connected. */
@@ -463,6 +464,47 @@ function bringForward(stage: Stage): void {
     win.moveTop();
   }
 }
+
+/** Re-applies Windows' topmost flag after a full-screen app has displaced it. */
+function reassertOnTop(win: BrowserWindow, settings: Settings): void {
+  if (win.isDestroyed()) return;
+  win.setAlwaysOnTop(false);
+  if (settings.onTop) win.setAlwaysOnTop(true, 'floating');
+}
+
+/** Restores the visible characters without activating any window or taking keyboard focus. */
+function restoreCharacters(stage: Stage): void {
+  for (const win of stage.floats.values()) {
+    if (win.isDestroyed()) continue;
+    reassertOnTop(win, stage.settings);
+    win.showInactive();
+    win.moveTop();
+  }
+}
+
+/** The Windows full-screen watcher exists only while at least one character is open. */
+let activeStage: Stage | null = null;
+let stopWatchingFullscreen = () => {};
+let fullscreenActive = false;
+function syncFullscreenWatch(stage: Stage): void {
+  if (process.platform !== 'win32') return;
+  if (stage.floats.size === 0) {
+    stopWatchingFullscreen();
+    stopWatchingFullscreen = () => {};
+    fullscreenActive = false;
+    watchingFullscreen = false;
+    return;
+  }
+  // The existing watcher remains alive across changes in the number of characters.
+  if (watchingFullscreen) return;
+  watchingFullscreen = true;
+  stopWatchingFullscreen = watchFullscreen((fullscreen) => {
+    const ended = fullscreenEnded(fullscreenActive, fullscreen);
+    fullscreenActive = fullscreen;
+    if (ended) restoreCharacters(stage);
+  });
+}
+let watchingFullscreen = false;
 
 // ---------- the vitrina inside the app, and Claude Code ----------
 
@@ -758,11 +800,16 @@ function openDesk(stage: Stage): void {
     desk.focus();
     return;
   }
+  const workArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.max(1, Math.min(1180, workArea.width - 48));
+  const height = Math.max(1, Math.min(720, workArea.height - 48));
   const win = new BrowserWindow({
-    width: 460,
-    height: 760,
-    minWidth: 360,
-    minHeight: 480,
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2),
+    width,
+    height,
+    minWidth: Math.min(360, width),
+    minHeight: Math.min(480, height),
     title: copy().welcome,
     icon: asset('icon.png'),
     autoHideMenuBar: true,
@@ -1005,6 +1052,17 @@ if (hookAt !== -1) {
       },
     };
     stage = current;
+    activeStage = current;
+    if (process.platform === 'win32') {
+      const restore = () => {
+        if (!fullscreenActive) restoreCharacters(current);
+      };
+      screen.on('display-metrics-changed', restore);
+      screen.on('display-added', restore);
+      screen.on('display-removed', restore);
+      powerMonitor.on('resume', restore);
+      powerMonitor.on('unlock-screen', restore);
+    }
     const icon = nativeImage.createFromPath(asset('icon.png')).resize({ width: 16, height: 16 });
     tray = new Tray(icon);
     tray.setToolTip(copy().tooltip);

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { appName, frontApp, IDLE_AWAY_SECONDS, isAway, watchFront } from '../src/presence.js';
+import {
+  appName,
+  frontApp,
+  fullscreenEnded,
+  IDLE_AWAY_SECONDS,
+  isAway,
+  watchFront,
+  watchFullscreen,
+} from '../src/presence.js';
 
 const watch = ['claude'];
 
@@ -41,6 +49,15 @@ describe('appName', () => {
   });
 });
 
+describe('fullscreenEnded', () => {
+  it('restores characters only when a full-screen app has ended or been left', () => {
+    expect(fullscreenEnded(false, false)).toBe(false);
+    expect(fullscreenEnded(false, true)).toBe(false);
+    expect(fullscreenEnded(true, true)).toBe(false);
+    expect(fullscreenEnded(true, false)).toBe(true);
+  });
+});
+
 describe('frontApp', () => {
   it('says it does not know on systems it cannot ask', async () => {
     await expect(frontApp('linux')).resolves.toBeNull();
@@ -65,6 +82,28 @@ describe('watchFront', () => {
 
   it('does nothing where the system cannot say', () => {
     const stop = watchFront(() => {
+      throw new Error('never');
+    }, 'linux');
+    stop();
+  });
+});
+
+describe('watchFullscreen', () => {
+  it.runIf(process.platform === 'win32')(
+    'reports whether the foreground window fills its monitor',
+    async () => {
+      const states: boolean[] = [];
+      const stop = watchFullscreen((fullscreen) => states.push(fullscreen));
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      stop();
+      expect(states.length).toBeGreaterThanOrEqual(1);
+      expect(states.every((state) => typeof state === 'boolean')).toBe(true);
+    },
+    7000,
+  );
+
+  it('does nothing outside Windows', () => {
+    const stop = watchFullscreen(() => {
       throw new Error('never');
     }, 'linux');
     stop();

@@ -18,7 +18,7 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 | --- | --- |
 | `lukchamo/glimo` (repo de Luis) | El proyecto original. No se toca hasta que Luis dé acceso. |
 | `pundum/glimo` (copia privada, remoto `mio`) | Nuestro trabajo. Los PR van a la rama `dev`. |
-| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.8. |
+| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.9. |
 | `pundum/glimo-beta` (privado) | Betas viejas (1 a 4). |
 | Rama `todo-junto` | Copia de seguridad: todo lo hecho hasta el 10 de diciembre, en un commit. |
 | Rama `prueba-rive` | Nuestra línea de trabajo: Rive, los cinco personajes y Codex. Se une a `dev` por PR. |
@@ -27,6 +27,22 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 
 Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va en su sección.
 
+- **17 dic** · Beta 9: menú ancho sin scroll, personajes vuelven tras un juego en pantalla completa,
+  globito de espera fijo y la pregunta final releída. Commit en `prueba-rive`, subido a la copia
+  privada, publicado en `glimo-app` e instalado en la PC de Stiven, para que un amigo lo pruebe.
+- **17 dic** · A veces Glimo avisa "terminé" sin la pregunta final. Causa probable: el aviso lee la
+  conversación antes de que Claude Code guarde el último mensaje. Encargado a Codex: releer unas
+  veces si no la encuentra (hasta 3, cada 200 ms; no espera si el mensaje final ya está guardado). Lo
+  hizo Codex (unos 47 000 tokens); revisado, 90 pruebas pasan. Sin instalar ni commit.
+- **17 dic** · Compa no decía que espera mientras trabaja Codex: el aviso llegaba, pero el globito
+  se borraba a los 8 s. Ahora se queda hasta que cambia el estado (una línea, Claude). Probado en el
+  navegador; sin instalar ni commit.
+- **17 dic** · Error: tras cerrar un juego en pantalla completa, los personajes quedan detrás de todo.
+  Causa: Windows les quita el "siempre encima" y nada lo devuelve. Encargado a Codex: vigilar la
+  pantalla completa y, al salir, volver a ponerlos encima. Codex lo hizo (unos 48 000 tokens); revisado, 70 pruebas pasan y el vigilante responde en esta PC. Instalado como beta 9 de prueba (con el menú ancho) para que Stiven lo pruebe con un juego; sin commit ni publicar.
+- **17 dic** · Al menú no le gusta el scroll a Stiven. Decide: ventana ancha con todo a la vista
+  (tres columnas: personajes, IA, sala). Codex lo hizo en 4 vueltas (unos 150 000 tokens): ventana de hasta 1180x720,
+  tres columnas desde 1080 px, la mesa giratoria se achica en pantallas bajas. Revisado de 1080x560 a 1904x1000. Sin instalar ni commit.
 - **17 dic** · Beta 8: menú en dos columnas, un "En pantalla" por IA, sin personaje al desconectar
   todas las IA y Compa esperando mientras trabaja Codex. Commit en `prueba-rive`, subido a la copia
   privada, publicado en `glimo-app` e instalado en la PC de Stiven.

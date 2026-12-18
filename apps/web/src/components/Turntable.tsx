@@ -101,36 +101,38 @@ export function Turntable({
           swipe.current = null;
         }}
       >
-        <div
-          className="turntable__disc"
-          aria-hidden="true"
-          style={{ transform: `scale(1, 0.3) rotate(${-turn * STEP}deg)` }}
-        >
-          <span className="turntable__rim" />
+        <div className="turntable__orbit">
+          <div
+            className="turntable__disc"
+            aria-hidden="true"
+            style={{ transform: `scale(1, 0.3) rotate(${-turn * STEP}deg)` }}
+          >
+            <span className="turntable__rim" />
+          </div>
+          {AVATARS.map((avatar, index) => {
+            const place = placeAt((index - turn) * STEP);
+            const inFront = avatar === chosen;
+            const grow = inFront ? place.scale * sizeHint : place.scale;
+            return (
+              <button
+                key={avatar}
+                type="button"
+                className="turntable__seat"
+                aria-pressed={inFront}
+                aria-label={copy.float.avatars[avatar]}
+                tabIndex={inFront ? 0 : -1}
+                onClick={() => (inFront ? undefined : go(turnToward(turn, index)))}
+                style={{
+                  transform: `translate(${place.x}px, ${place.y}px) scale(${grow})`,
+                  opacity: place.light,
+                  zIndex: Math.round(place.scale * 100),
+                }}
+              >
+                <Character avatar={avatar} state="idle" size={120} seed={avatar} alive={inFront} />
+              </button>
+            );
+          })}
         </div>
-        {AVATARS.map((avatar, index) => {
-          const place = placeAt((index - turn) * STEP);
-          const inFront = avatar === chosen;
-          const grow = inFront ? place.scale * sizeHint : place.scale;
-          return (
-            <button
-              key={avatar}
-              type="button"
-              className="turntable__seat"
-              aria-pressed={inFront}
-              aria-label={copy.float.avatars[avatar]}
-              tabIndex={inFront ? 0 : -1}
-              onClick={() => (inFront ? undefined : go(turnToward(turn, index)))}
-              style={{
-                transform: `translate(${place.x}px, ${place.y}px) scale(${grow})`,
-                opacity: place.light,
-                zIndex: Math.round(place.scale * 100),
-              }}
-            >
-              <Character avatar={avatar} state="idle" size={120} seed={avatar} alive={inFront} />
-            </button>
-          );
-        })}
       </div>
       <div className="turntable__caption">
         <button

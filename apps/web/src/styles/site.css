@@ -2428,6 +2428,119 @@ input[type="range"] {
   }
 }
 
+@media (min-width: 1080px) {
+  .desk {
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 12px;
+    width: 100%;
+    max-width: 1400px;
+    height: 100dvh;
+    margin: 0 auto;
+    overflow: hidden;
+  }
+
+  .desk__head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .desk__hero {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    align-self: stretch;
+    min-height: 0;
+    position: static;
+    overflow-y: auto;
+    padding: 12px 14px;
+  }
+
+  .desk__hero-hint {
+    margin-top: 2px;
+  }
+
+  .turntable__stage {
+    --desk-turntable-scale: clamp(0.508, calc((100dvh - 520px) / 236px), 1);
+    height: clamp(120px, calc(100dvh - 520px), 236px);
+    margin-top: 2px;
+  }
+
+  .turntable__orbit {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 236px;
+    scale: var(--desk-turntable-scale);
+    transform-origin: 50% 100%;
+  }
+
+  .turntable__caption {
+    margin-top: 2px;
+  }
+
+  .desk__sizes {
+    margin-top: 8px;
+  }
+
+  .desk__sizes-label {
+    margin-bottom: 4px;
+  }
+
+  .desk__who {
+    margin-top: 8px;
+  }
+
+  .desk__shown {
+    margin-top: 8px;
+  }
+
+  .desk__shown-list {
+    margin-top: 8px;
+    gap: 6px;
+  }
+
+  .desk:has(.desk__hero):not(:has([aria-labelledby="desk-room"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .desk__part {
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .desk__part[aria-labelledby="desk-ais"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .desk__part[aria-labelledby="desk-agents"] {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .desk__part[aria-labelledby="desk-room"] {
+    grid-column: 3;
+    grid-row: 2 / 4;
+  }
+
+  .desk__agents {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .room {
+    width: min(100%, calc(100dvh - 150px));
+    max-height: 100%;
+    margin-inline: auto;
+  }
+}
+
 .room {
   position: relative;
   aspect-ratio: 1 / 1;

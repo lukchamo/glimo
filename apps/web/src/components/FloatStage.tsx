@@ -278,7 +278,7 @@ export function FloatStage({
   }, [calling]);
 
   useEffect(() => {
-    if (!news || news.stay || news.kind === 'waiting' || news.kind === 'tired') return;
+    if (!news || news.stay || (news.kind !== 'done' && news.kind !== 'usage')) return;
     const timer = setTimeout(
       () => setNews((current) => (current?.id === news.id ? null : current)),
       DONE_BUBBLE_MS,

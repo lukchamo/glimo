@@ -316,6 +316,28 @@ export function lastQuestion(lines) {
   return boxed || text || null;
 }
 
+/** Whether the current transcript tail already records a finished assistant response. */
+function hasFinalAssistantText(lines) {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let entry;
+    try {
+      entry = JSON.parse(lines[i]);
+    } catch {
+      continue;
+    }
+    if (entry?.isSidechain) continue;
+    if (entry?.type !== 'assistant' || !Array.isArray(entry.message?.content)) return false;
+    return (
+      entry.message.content.some(
+        (part) => part?.type === 'text' && typeof part.text === 'string',
+      ) &&
+      !entry.message.content.some((part) => part?.type === 'tool_use') &&
+      entry.message.stop_reason !== 'tool_use'
+    );
+  }
+  return false;
+}
+
 /** The last lines of the transcript, read from its end; null when it cannot be read. */
 function transcriptTail(path) {
   if (typeof path !== 'string' || !path.endsWith('.jsonl')) return null;
@@ -366,12 +388,35 @@ export function closingQuestion(input, { readQuestions = false, root = '' } = {}
   );
 }
 
+async function closingQuestionWithRetry(input, options = {}) {
+  const immediate = closingQuestion(input, options);
+  if (immediate) return immediate;
+  const { readQuestions = false } = options;
+  if (input.hook_event_name !== 'Stop' || !readQuestions) return null;
+  const said = input.last_assistant_message;
+  const transcript = input.transcript_path;
+  let lines = transcriptTail(transcript) ?? [];
+  let question = lastQuestion(lines);
+  // Stop can arrive just before Claude Code appends the assistant turn and its tool result.
+  // A completed assistant text is conclusive; otherwise allow the transcript a short
+  // window to catch up. The retries are local and finish well before the network timeout.
+  for (let retry = 0; !question && retry < 3 && !hasFinalAssistantText(lines); retry++) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    lines = transcriptTail(transcript) ?? [];
+    question = lastQuestion(lines);
+  }
+  return question ?? (typeof said === 'string' ? questionIn(said) : null);
+}
+
 /** Pick the closing status without consuming a question while background work can resume. */
-export function statusAtEnd(input, settings, options = {}) {
+export async function statusAtEnd(input, settings, options = {}) {
   const question =
     input.hook_event_name === 'Stop' && awaitsBackground(input)
       ? null
-      : closingQuestion(input, { readQuestions: settings.readQuestions, root: options.root });
+      : await closingQuestionWithRetry(input, {
+          readQuestions: settings.readQuestions,
+          root: options.root,
+        });
   return question
     ? { state: 'waiting', reason: 'input-required', say: question }
     : statusFor(input, options);
@@ -972,7 +1017,7 @@ export async function run(input, settings, env = process.env) {
   const event = input.hook_event_name;
   const root = (settings.app !== 'codex' && env.CLAUDE_PROJECT_DIR) || input.cwd || '';
   const options = { detail: settings.detail, root, locale: settings.locale };
-  const status = statusAtEnd(input, settings, options);
+  const status = await statusAtEnd(input, settings, options);
   if (!status) return;
 
   const dir = openSession(settings, input);

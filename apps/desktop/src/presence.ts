@@ -59,6 +59,32 @@ const WINDOWS_WATCH = [
   '}',
 ].join('\n');
 
+// Only a boolean leaves PowerShell: no titles or other window details are read or logged.
+const WINDOWS_FULLSCREEN_WATCH = [
+  "Add-Type -Name F -Namespace G -MemberDefinition '",
+  '[StructLayout(LayoutKind.Sequential)] public struct R { public int L; public int T; public int Right; public int B; }',
+  '[StructLayout(LayoutKind.Sequential, CharSet=CharSet.Auto)] public struct M { public int S; public R Monitor; public R Work; public uint Flags; }',
+  '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();',
+  '[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out R r);',
+  '[DllImport("user32.dll")] public static extern System.IntPtr MonitorFromWindow(System.IntPtr h, uint flags);',
+  '[DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern bool GetMonitorInfo(System.IntPtr h, ref M m);',
+  '[DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int GetClassName(System.IntPtr h, System.Text.StringBuilder s, int n);',
+  '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);',
+  "'",
+  '$self = [uint32]__GLIMO_PID__',
+  'while ($true) {',
+  "$h = [G.F]::GetForegroundWindow(); $r = New-Object 'G.F+R'; $m = New-Object 'G.F+M'; $m.S = [System.Runtime.InteropServices.Marshal]::SizeOf($m)",
+  '$class = New-Object System.Text.StringBuilder 128; [void][G.F]::GetClassName($h, $class, $class.Capacity)',
+  '$p = 0; [void][G.F]::GetWindowThreadProcessId($h, [ref]$p)',
+  '$full = $false',
+  'if ($p -ne $self -and $class.ToString() -notin @("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd") -and [G.F]::GetWindowRect($h, [ref]$r)) {',
+  '$monitor = [G.F]::MonitorFromWindow($h, 2)',
+  'if ($monitor -ne [IntPtr]::Zero -and [G.F]::GetMonitorInfo($monitor, [ref]$m)) { $full = $r.L -eq $m.Monitor.L -and $r.T -eq $m.Monitor.T -and $r.Right -eq $m.Monitor.Right -and $r.B -eq $m.Monitor.B }',
+  '}',
+  '[Console]::Out.WriteLine([int]$full); [Console]::Out.Flush(); Start-Sleep -Milliseconds 1500',
+  '}',
+].join('\n');
+
 const MAC_SCRIPT =
   'tell application "System Events" to get name of first application process whose frontmost is true';
 
@@ -126,4 +152,41 @@ export function watchFront(
     return () => clearInterval(timer);
   }
   return () => {};
+}
+
+/** True only on the transition from a full-screen app to ordinary windows. */
+export function fullscreenEnded(wasFullscreen: boolean, isFullscreen: boolean): boolean {
+  return wasFullscreen && !isFullscreen;
+}
+
+/** Watches the foreground window's monitor bounds with one quiet PowerShell process. */
+export function watchFullscreen(
+  onFullscreen: (fullscreen: boolean) => void,
+  platform: NodeJS.Platform = process.platform,
+): () => void {
+  if (platform !== 'win32') return () => {};
+  const child = spawn(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-EncodedCommand',
+      Buffer.from(
+        WINDOWS_FULLSCREEN_WATCH.replace('__GLIMO_PID__', String(process.pid)),
+        'utf16le',
+      ).toString('base64'),
+    ],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  let rest = '';
+  child.stdout.on('data', (chunk: Buffer) => {
+    const lines = (rest + chunk.toString()).split(/\r?\n/);
+    rest = lines.pop() ?? '';
+    for (const line of lines) {
+      if (line.trim() === '0') onFullscreen(false);
+      else if (line.trim() === '1') onFullscreen(true);
+    }
+  });
+  child.on('error', () => {});
+  return () => child.kill();
 }

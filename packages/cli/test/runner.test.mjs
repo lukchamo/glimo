@@ -2,7 +2,7 @@
 // out of usage, the tool's kind for the glim's gestures, and taking the place of the old
 // "glimo hook" hooks so nothing is said twice.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -68,7 +68,7 @@ describe('closing a turn with work in the background', () => {
     expect(stop(running({ type: 'subagent' })).state).toBe('working');
   });
 
-  it('keeps a closing question for the real end while background work runs', () => {
+  it('keeps a closing question for the real end while background work runs', async () => {
     const question = {
       ...event('Stop', {
         background_tasks: [running({ command: 'codex exec' })],
@@ -76,11 +76,13 @@ describe('closing a turn with work in the background', () => {
       }),
     };
     const settings = { readQuestions: true };
-    expect(statusAtEnd(question, settings)).toMatchObject({
+    await expect(statusAtEnd(question, settings)).resolves.toMatchObject({
       state: 'working',
       reason: 'background',
     });
-    expect(statusAtEnd({ ...question, background_tasks: [] }, settings)).toMatchObject({
+    await expect(
+      statusAtEnd({ ...question, background_tasks: [] }, settings),
+    ).resolves.toMatchObject({
       state: 'waiting',
       reason: 'input-required',
       say: 'Should I continue?',
@@ -188,7 +190,43 @@ describe('the closing question', () => {
     ).toBeNull();
   });
 
-  it('asks the question left with "glimo ask", once, and forgets it when a turn starts', () => {
+  it('retries when the final transcript entries arrive just after Stop', async () => {
+    const transcript = join(sandbox, 'late-talk.jsonl');
+    writeFileSync(transcript, `${typed('hola')}\n`);
+    const appended = [
+      line({
+        type: 'assistant',
+        message: { content: [{ type: 'tool_use', name: 'wrap_up', input: { ask: '¿Lo subo?' } }] },
+      }),
+      toolResult,
+      line({
+        type: 'assistant',
+        message: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hecho.' }] },
+      }),
+    ].join('\n');
+    setTimeout(() => appendFileSync(transcript, `${appended}\n`), 50);
+    await expect(
+      statusAtEnd(event('Stop', { transcript_path: transcript }), { readQuestions: true }),
+    ).resolves.toMatchObject({ state: 'waiting', say: '¿Lo subo?' });
+  });
+
+  it('does not wait when the transcript has a final non-question response', async () => {
+    const transcript = join(sandbox, 'final-talk.jsonl');
+    writeFileSync(
+      transcript,
+      `${typed('hola')}\n${line({
+        type: 'assistant',
+        message: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hecho.' }] },
+      })}\n`,
+    );
+    const started = Date.now();
+    await expect(
+      statusAtEnd(event('Stop', { transcript_path: transcript }), { readQuestions: true }),
+    ).resolves.toMatchObject({ state: 'done' });
+    expect(Date.now() - started).toBeLessThan(150);
+  });
+
+  it('asks the question left with "glimo ask", once, and forgets it when a turn starts', async () => {
     const root = join(sandbox, 'project');
     mkdirSync(join(root, '.glimo'), { recursive: true });
     const file = join(root, '.glimo', 'ask.json');
