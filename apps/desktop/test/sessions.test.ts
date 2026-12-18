@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 // The runner's own naming, exactly as the app uses it.
 // @ts-expect-error The CLI is plain JavaScript with no type declarations (zero dependencies).
 import * as runner from '../../../packages/cli/bin/claude-hook.mjs';
-import { openSessions, parseSession, type Runner, seedStatuses } from '../src/sessions.js';
+import {
+  openSessions,
+  parseSession,
+  type Runner,
+  seedStatuses,
+  sessionAction,
+} from '../src/sessions.js';
 
 const SESSION = '49512c51-57c0-413e-9b6e-672829d87c51';
 const alive = () => true;
@@ -25,9 +31,11 @@ describe('Claude Code sessions already open when Glimo starts', () => {
     expect(parseSession(file({ status: 'busy' }), alive)).toEqual({
       sessionId: SESSION,
       cwd: 'C:\\proyectos\\glimo',
+      pid: 3160,
       busy: true,
     });
     expect(parseSession(file({}), alive)?.busy).toBe(false);
+    expect(parseSession(file({ kind: undefined }), alive)?.sessionId).toBe(SESSION);
   });
 
   it('skips closed sessions, one-off runs and anything it does not understand', () => {
@@ -51,8 +59,8 @@ describe('Claude Code sessions already open when Glimo starts', () => {
     const glimoDir = mkdtempSync(join(tmpdir(), 'glimo-dir-'));
     writeFileSync(join(glimoDir, 'hook.json'), JSON.stringify({ locale: 'es' }));
     const sessions = [
-      { sessionId: SESSION, cwd: 'C:\\proyectos\\glimo', busy: true },
-      { sessionId: '7412b549-0000', cwd: 'C:\\proyectos\\glimo', busy: false },
+      { sessionId: SESSION, cwd: 'C:\\proyectos\\glimo', pid: 3160, busy: true },
+      { sessionId: '7412b549-0000', cwd: 'C:\\proyectos\\glimo', pid: 3161, busy: false },
     ];
     const [busy, ready] = seedStatuses(sessions, runner as Runner, glimoDir, new Set());
     const fromHook = runner.agentFor({ session_id: SESSION, cwd: 'C:\\proyectos\\glimo' }, {}, {});
@@ -65,7 +73,25 @@ describe('Claude Code sessions already open when Glimo starts', () => {
     const known = new Set([
       runner.agentFor({ session_id: SESSION, cwd: 'C:\\proyectos\\glimo' }, {}, {}).id,
     ]);
-    const sessions = [{ sessionId: SESSION, cwd: 'C:\\proyectos\\glimo', busy: true }];
+    const sessions = [{ sessionId: SESSION, cwd: 'C:\\proyectos\\glimo', pid: 3160, busy: true }];
     expect(seedStatuses(sessions, runner as Runner, tmpdir(), known)).toEqual([]);
+  });
+
+  it('decides only real busy transitions and removes closed sessions', () => {
+    const idle = { sessionId: SESSION, cwd: 'C:\\proyectos\\glimo', pid: 3160, busy: false };
+    const busy = { ...idle, busy: true };
+    expect(sessionAction(null, idle)).toBeNull();
+    expect(sessionAction(null, busy)).toBe('working');
+    expect(sessionAction(false, idle)).toBeNull();
+    expect(sessionAction(false, busy)).toBe('working');
+    expect(sessionAction(true, idle)).toBe('done');
+    expect(sessionAction(true, idle, 'Which option?')).toBe('waiting');
+    expect(sessionAction(true, null)).toBe('remove');
+  });
+
+  it('treats unknown status as idle and rejects dead or non-interactive pids', () => {
+    expect(parseSession(file({ status: 'mystery' }), alive)?.busy).toBe(false);
+    expect(parseSession(file({ kind: 'print' }), alive)).toBeNull();
+    expect(parseSession(file({}), () => false)).toBeNull();
   });
 });

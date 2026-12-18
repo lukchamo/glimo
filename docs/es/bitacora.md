@@ -18,7 +18,7 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 | --- | --- |
 | `lukchamo/glimo` (repo de Luis) | El proyecto original. No se toca hasta que Luis dé acceso. |
 | `pundum/glimo` (copia privada, remoto `mio`) | Nuestro trabajo. Los PR van a la rama `dev`. |
-| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.9. |
+| `pundum/glimo-app` (público) | Solo el instalador, para amigos. Última: v0.1.0-beta.10. |
 | `pundum/glimo-beta` (privado) | Betas viejas (1 a 4). |
 | Rama `todo-junto` | Copia de seguridad: todo lo hecho hasta el 10 de diciembre, en un commit. |
 | Rama `prueba-rive` | Nuestra línea de trabajo: Rive, los cinco personajes y Codex. Se une a `dev` por PR. |
@@ -27,13 +27,26 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 
 Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va en su sección.
 
+- **17 dic** · Beta 10: personajes nítidos en el menú y sesiones ya abiertas seguidas en vivo. Commit
+  en `prueba-rive`, subido a la copia privada y publicado en `glimo-app` para el amigo de Stiven.
+- **17 dic** · Stiven confirma que Compa ya dice que espera algo en segundo plano. Beta 10 de prueba
+  (personajes nítidos) instalándose en su PC; sin commit ni publicar.
+- **17 dic** · Al amigo de Stiven, un proyecto abierto antes de instalar Glimo no avisa (un chat nuevo
+  sí). Causa probable: Claude Code lee los avisos al abrir una sesión; las ya abiertas no los ven.
+  Stiven quiere que funcione sin reiniciar: Glimo seguirá en vivo los archivos
+  de sesión de Claude Code (ocupada/libre), no solo al abrir. Codex lo hizo en 2 vueltas (unos 109 000
+  tokens); revisado, 263 pruebas pasan. Beta 10 de prueba instalada; falta probarlo con una sesión abierta antes.
+- **17 dic** · Personajes pixelados en la mesa giratoria del menú: cada uno se dibuja al tamaño que
+  tenía al cargar (ya encogido) y luego se estira al girar. Encargado a Codex: dibujarlos a su tamaño
+  real con margen. Codex lo hizo (unos 33 000 tokens): se dibujan a 2x (máx. 512 px); Claude ajustó una
+  línea para no bajar nunca de la nitidez de la pantalla. Probado girando la mesa; sin instalar ni commit.
 - **17 dic** · Beta 9: menú ancho sin scroll, personajes vuelven tras un juego en pantalla completa,
   globito de espera fijo y la pregunta final releída. Commit en `prueba-rive`, subido a la copia
   privada, publicado en `glimo-app` e instalado en la PC de Stiven, para que un amigo lo pruebe.
 - **17 dic** · A veces Glimo avisa "terminé" sin la pregunta final. Causa probable: el aviso lee la
   conversación antes de que Claude Code guarde el último mensaje. Encargado a Codex: releer unas
   veces si no la encuentra (hasta 3, cada 200 ms; no espera si el mensaje final ya está guardado). Lo
-  hizo Codex (unos 47 000 tokens); revisado, 90 pruebas pasan. Sin instalar ni commit.
+  hizo Codex (unos 47 000 tokens); revisado, 90 pruebas pasan. En la beta 9 Stiven confirmó que la pregunta ya sale.
 - **17 dic** · Compa no decía que espera mientras trabaja Codex: el aviso llegaba, pero el globito
   se borraba a los 8 s. Ahora se queda hasta que cambia el estado (una línea, Claude). Probado en el
   navegador; sin instalar ni commit.

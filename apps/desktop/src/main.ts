@@ -10,7 +10,16 @@
 // connects Claude Code, and nothing leaves this computer.
 
 import { spawn } from 'node:child_process';
-import { readFileSync, watch, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  watch,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -60,7 +69,13 @@ import {
 } from './config.js';
 import { type Local, type LocalStatus, newLocal, parseLocal, startLocal } from './local.js';
 import { frontApp, fullscreenEnded, isAway, watchFront, watchFullscreen } from './presence.js';
-import { openSessions, type Runner, seedStatuses } from './sessions.js';
+import {
+  type OpenSession,
+  openSessions,
+  type Runner,
+  seedStatuses,
+  sessionAction,
+} from './sessions.js';
 import { planStroll, STEP_MIN, STROLL_MS, strollAt } from './stroll.js';
 import { readUsage } from './usage.js';
 
@@ -589,17 +604,198 @@ async function showOpenSessions(): Promise<void> {
     const runner = (await import(pathToFileURL(join(hookDir(), 'claude-hook.mjs')).href)) as Runner;
     const snapshot = (await (await fetch(base)).json()) as { agents?: LocalStatus[] };
     const known = new Set((snapshot.agents ?? []).map((status) => status.agent.id));
-    const sessions = openSessions(join(claudeDir(), 'sessions'));
-    for (const status of seedStatuses(sessions, runner, glimoDir(), known)) {
+    const sessionsDir = join(claudeDir(), 'sessions');
+    const sessions = openSessions(sessionsDir);
+    const seeds = seedStatuses(sessions, runner, glimoDir(), known);
+    for (const status of seeds) {
       await fetch(`${base}/status`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${own.key}` },
         body: JSON.stringify(status),
       });
     }
+    followClaudeSessions(
+      sessionsDir,
+      runner,
+      sessions.filter((session) =>
+        seeds.some(
+          (s) =>
+            s.agent &&
+            (s.agent as { id?: string }).id ===
+              runner.agentFor(
+                { session_id: session.sessionId, cwd: session.cwd },
+                runner.loadSettings(glimoDir(), {}),
+                {},
+              ).id,
+        ),
+      ),
+    );
   } catch {
     // The sessions show up anyway at their next hook.
   }
+}
+
+const CLAUDE_SESSIONS_RECHECK_MS = 45_000;
+const CLAUDE_SESSIONS_DEBOUNCE_MS = 1_500;
+let stopFollowingClaude = () => {};
+
+/** Read only the last 512 KiB of the session's transcript, then keep the runner's safe question. */
+function closingSessionQuestion(sessionId: string, runner: Runner): string | null {
+  let projects: string[];
+  try {
+    projects = readdirSync(join(claudeDir(), 'projects'));
+  } catch {
+    return null;
+  }
+  for (const project of projects) {
+    let fd: number | undefined;
+    try {
+      fd = openSync(join(claudeDir(), 'projects', project, `${sessionId}.jsonl`), 'r');
+      const size = fstatSync(fd).size;
+      const length = Math.min(size, 512 * 1024);
+      const buffer = Buffer.alloc(length);
+      readSync(fd, buffer, 0, length, size - length);
+      const lines = buffer.toString('utf8').split('\n');
+      if (length < size) lines.shift();
+      const question = runner.lastQuestion?.(lines.filter(Boolean)) ?? null;
+      if (question) return question;
+    } catch {
+      /* Transcript path or tail is uncertain: use the done phrase. */
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+  }
+  return null;
+}
+
+/** Follow only scalar state from Claude's per-process files while this app owns the hooks. */
+function followClaudeSessions(dir: string, runner: Runner, seeded: OpenSession[]): void {
+  stopFollowingClaude();
+  stopFollowingClaude = () => {};
+  const active = new Map<string, { session: OpenSession; agentId: string; postedAt: number }>();
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  let safety: ReturnType<typeof setTimeout> | undefined;
+  let busy = false;
+  const own = ownVitrina;
+  if (!own) return;
+  const base = `http://127.0.0.1:${own.port}/api/vitrinas/${own.id}`;
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${own.key}` };
+  const initialSettings = runner.loadSettings(glimoDir(), {});
+  for (const session of seeded) {
+    const agent = runner.agentFor(
+      { session_id: session.sessionId, cwd: session.cwd },
+      initialSettings,
+      {},
+    );
+    active.set(String(session.pid), { session, agentId: agent.id, postedAt: Date.now() });
+  }
+  const stop = () => {
+    clearTimeout(pending);
+    clearTimeout(safety);
+    watcher?.close();
+    active.clear();
+  };
+  stopFollowingClaude = stop;
+  const queue = () => {
+    if (pending) return;
+    pending = setTimeout(() => {
+      pending = undefined;
+      void scan();
+    }, CLAUDE_SESSIONS_DEBOUNCE_MS);
+  };
+  const scan = async () => {
+    if (busy || !claudeConnected()) {
+      if (!claudeConnected()) stop();
+      return;
+    }
+    busy = true;
+    try {
+      const current = new Map(openSessions(dir).map((s) => [String(s.pid), s]));
+      const snapshot = (await (await fetch(base)).json()) as { agents?: LocalStatus[] };
+      const byAgent = new Map((snapshot.agents ?? []).map((status) => [status.agent.id, status]));
+      const settings = runner.loadSettings(glimoDir(), {});
+      const say = runner.phrasesFor(settings.locale) as Record<string, string>;
+      for (const [pid, followed] of active) {
+        const next = current.get(pid) ?? null;
+        const question =
+          followed.session.busy && next && !next.busy && settings.readQuestions === true
+            ? closingSessionQuestion(next.sessionId, runner)
+            : null;
+        const action = sessionAction(followed.session.busy, next, question);
+        if (!next) {
+          await fetch(`${base}/agents/${encodeURIComponent(followed.agentId)}`, {
+            method: 'DELETE',
+            headers,
+          });
+          active.delete(pid);
+          continue;
+        }
+        // Vitrina timestamps distinguish the hook's report from the app's own last post.
+        const reported = byAgent.get(followed.agentId);
+        if (reported && Date.parse(reported.updatedAt) > followed.postedAt) {
+          active.delete(pid);
+          continue;
+        }
+        if (action && action !== 'remove') {
+          const state = action;
+          const phrase =
+            action === 'working' ? say.tool : action === 'waiting' ? question : say.stop;
+          await fetch(`${base}/status`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              agent: runner.agentFor({ session_id: next.sessionId, cwd: next.cwd }, settings, {}),
+              state,
+              reason:
+                action === 'working'
+                  ? 'working'
+                  : action === 'waiting'
+                    ? 'input-required'
+                    : 'completed',
+              say: phrase,
+            }),
+          });
+          followed.postedAt = Date.now();
+        }
+        followed.session = next;
+      }
+      for (const [pid, session] of current) {
+        if (active.has(pid)) continue;
+        const agent = runner.agentFor(
+          { session_id: session.sessionId, cwd: session.cwd },
+          settings,
+          {},
+        );
+        // Existing vitrina agents belong to hooks (or a prior app run), which take precedence.
+        if (byAgent.has(agent.id)) continue;
+        const status = {
+          agent,
+          state: session.busy ? 'working' : 'idle',
+          reason: session.busy ? 'working' : 'idle',
+          say: session.busy ? say.tool : say.start,
+        };
+        await fetch(`${base}/status`, { method: 'POST', headers, body: JSON.stringify(status) });
+        active.set(pid, { session, agentId: agent.id, postedAt: Date.now() });
+      }
+    } catch {
+      /* Hooks still report when their next event arrives. */
+    } finally {
+      busy = false;
+      clearTimeout(safety);
+      if (active.size && claudeConnected())
+        safety = setTimeout(() => {
+          safety = undefined;
+          void scan();
+        }, CLAUDE_SESSIONS_RECHECK_MS);
+      else if (!claudeConnected()) stop();
+    }
+  };
+  let watcher: ReturnType<typeof watch> | undefined;
+  try {
+    watcher = watch(dir, queue);
+    watcher.on('error', () => {});
+  } catch {}
+  void scan();
 }
 
 /** At most one look at whether Codex is open in this long, however busy its folder is. */
@@ -894,6 +1090,10 @@ function openDesk(stage: Stage): void {
 /** Connects or disconnects an AI. Turned on, its character comes to the screen. */
 async function connect(stage: Stage, who: Ai, on: boolean): Promise<void> {
   const ok = await (who === 'claude' ? connectClaude(!on) : connectCodex(!on));
+  if (ok && who === 'claude' && !on) {
+    stopFollowingClaude();
+    stopFollowingClaude = () => {};
+  }
   if (ok && on) {
     stage.settings.characters[who].shown = true;
     saveSettings(stage.settings);

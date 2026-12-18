@@ -64,10 +64,36 @@ const writeTo = (player: Rive | null, name: string, value: number) => {
 const SETTLE_MS = [150, 600, 1500, 3000, 5000, 8000, 15000, 30000] as const;
 /** The most a frame adds to the watch: the long gap of a window that was covered is no play. */
 const FRAME_MAX_MS = 1000;
+const DRAWING_SURFACE_OVERSAMPLE = 2;
+const DRAWING_SURFACE_MAX_SIDE = 512;
+
+/** The ratio Rive needs to draw the untransformed canvas size, with enough pixels for scaling. */
+export const drawingSurfaceRatio = (
+  layoutWidth: number,
+  rectWidth: number,
+  rectHeight: number,
+  devicePixelRatio: number,
+): number => {
+  const oversampledRatio =
+    devicePixelRatio * DRAWING_SURFACE_OVERSAMPLE * (layoutWidth / rectWidth);
+  const capRatio = DRAWING_SURFACE_MAX_SIDE / Math.max(rectWidth, rectHeight);
+  return Math.min(
+    oversampledRatio,
+    Math.max(capRatio, devicePixelRatio * (layoutWidth / rectWidth)),
+  );
+};
+
+const resizeDrawingSurface = (player: Rive, element: HTMLCanvasElement) => {
+  const rect = element.getBoundingClientRect();
+  player.resizeDrawingSurfaceToCanvas(
+    drawingSurfaceRatio(element.clientWidth, rect.width, rect.height, window.devicePixelRatio || 1),
+  );
+};
+
 const repaint = (player: Rive, element: HTMLCanvasElement) => {
   // biome-ignore lint/correctness/noSelfAssign: assigning the width resets the canvas buffer.
   element.width = element.width;
-  player.resizeDrawingSurfaceToCanvas();
+  resizeDrawingSurface(player, element);
   player.drawFrame();
 };
 
@@ -143,7 +169,7 @@ export function RiveCharacter({
       onLoad: () => {
         loaded = true;
         watch();
-        player.resizeDrawingSurfaceToCanvas();
+        resizeDrawingSurface(player, element);
         writeTo(player, 'state', now.current.mood);
         writeTo(player, 'task', now.current.work);
       },
@@ -188,11 +214,9 @@ export function RiveCharacter({
     // Sharp at any size: when it takes more (or fewer) screen pixels, from the size picked in
     // the desktop app or the screen's own scale, the drawing surface follows. Otherwise the
     // first bitmap is stretched and blurs. The observer only reports changes: no loop.
-    const sharp = new ResizeObserver(([entry]) => {
-      const pixels = entry?.devicePixelContentBoxSize?.[0];
-      if (!loaded || !pixels) return;
-      if (Math.abs(pixels.inlineSize - element.width) < 2) return;
-      player.resizeDrawingSurfaceToCanvas();
+    const sharp = new ResizeObserver(() => {
+      if (!loaded) return;
+      resizeDrawingSurface(player, element);
     });
     try {
       sharp.observe(element, { box: 'device-pixel-content-box' });

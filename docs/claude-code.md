@@ -172,6 +172,11 @@ not covered.
 
 If a project also has its own hooks, both report. Pick one or the other.
 
+The Glimo desktop app also follows Claude Code sessions that were already open when you
+connected it. It reads only each live interactive session's folder and busy/idle state,
+then watches for changes while Claude Code remains connected. Once that session's hook
+reports a newer vitrina status, the app stops following it and the hook takes over.
+
 ## Check and remove
 
 ```bash

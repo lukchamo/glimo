@@ -14,6 +14,21 @@ export interface OpenSession {
   sessionId: string;
   cwd: string;
   busy: boolean;
+  pid: number;
+}
+
+export type SessionAction = 'working' | 'done' | 'waiting' | 'remove' | null;
+
+/** Status transition for a followed session; the question is already locally screened. */
+export function sessionAction(
+  previous: boolean | null,
+  next: OpenSession | null,
+  question?: string | null,
+): SessionAction {
+  if (!next) return previous === null ? null : 'remove';
+  if (previous === null) return next.busy ? 'working' : null;
+  if (previous === next.busy) return null;
+  return next.busy ? 'working' : question ? 'waiting' : 'done';
 }
 
 type Env = Record<string, string | undefined>;
@@ -27,6 +42,7 @@ export interface Runner {
   ): { id: string; name: string };
   loadSettings(dir: string, env?: Env): { locale: string } & Record<string, unknown>;
   phrasesFor(locale: string): Record<string, unknown>;
+  lastQuestion?(lines: string[]): string | null;
 }
 
 /** Whether a process is still running. Signal 0 only asks, it never stops anything. */
@@ -56,10 +72,10 @@ export function parseSession(
   if (typeof pid !== 'number' || typeof sessionId !== 'string' || typeof cwd !== 'string') {
     return null;
   }
-  // "claude -p" and other one-off runs have no hooks of their own to take over.
+  // Older Claude Code versions omit kind; one-off runs identify themselves explicitly.
   if (kind !== undefined && kind !== 'interactive') return null;
   if (!alive(pid)) return null;
-  return { sessionId, cwd, busy: status === 'busy' };
+  return { sessionId, cwd, pid, busy: status === 'busy' };
 }
 
 /** The open sessions in Claude Code's sessions folder; none when it cannot be read. */
