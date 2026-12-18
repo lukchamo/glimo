@@ -5,10 +5,12 @@
 // back slides to the other side instead of teleporting. Transitions, not keyframes, so a
 // quick second turn picks up from wherever the first one is.
 
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { CHARACTERS as AVATARS, type Character as Avatar } from '../lib/characters';
 import { useCopy } from '../lib/i18n';
+import { motionOff } from '../lib/motion';
 import { Character } from './Character';
+import { PASTIMES, type Pastime } from './RiveCharacter';
 
 const STEP = 360 / AVATARS.length;
 /** A swipe this long, or this fast (px per ms), turns the stage one step. */
@@ -42,20 +44,75 @@ export function Turntable({
   value,
   scale,
   onChange,
+  stageEntering,
 }: {
   value: Avatar;
   /** The size picked for the screen: the one in front shows it, a little. */
   scale: number;
   onChange: (avatar: Avatar) => void;
+  stageEntering: boolean;
 }) {
   const copy = useCopy();
   const [turn, setTurn] = useState(() => Math.max(0, AVATARS.indexOf(value)));
+  const [direction, setDirection] = useState<'next' | 'previous' | undefined>();
   const swipe = useRef<{ x: number; at: number; id: number } | null>(null);
+  const [reactions, setReactions] = useState<
+    Partial<Record<Avatar, { kind: Pastime; id: number }>>
+  >({});
+  const lastStarted = useRef(0);
+  const lastPastime = useRef<Partial<Record<Avatar, Pastime>>>({});
   const count = AVATARS.length;
   const front = (((turn % count) + count) % count) as number;
   const chosen = AVATARS[front] ?? 'glim';
 
+  useEffect(() => {
+    if (motionOff()) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let stopped = false;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const stopIfNeeded = () => {
+      if (!motionOff()) return;
+      stopped = true;
+      timers.forEach(clearTimeout);
+    };
+    const observer = new MutationObserver(stopIfNeeded);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-glim-motion'],
+    });
+    media.addEventListener('change', stopIfNeeded);
+    for (const avatar of AVATARS) {
+      const schedule = (delay: number) => {
+        if (stopped) return;
+        const timer = setTimeout(() => {
+          if (stopped) return;
+          const wait = Math.max(0, 1500 - (Date.now() - lastStarted.current));
+          if (wait) {
+            schedule(wait);
+            return;
+          }
+          const options = PASTIMES.filter((kind) => kind !== lastPastime.current[avatar]);
+          const kind = options[Math.floor(Math.random() * options.length)];
+          if (!kind) return;
+          lastPastime.current[avatar] = kind;
+          lastStarted.current = Date.now();
+          setReactions((current) => ({ ...current, [avatar]: { kind, id: Date.now() } }));
+          schedule(9000 + Math.random() * 11000);
+        }, delay);
+        timers.push(timer);
+      };
+      schedule(2000 + Math.random() * 6000);
+    }
+    return () => {
+      stopped = true;
+      timers.forEach(clearTimeout);
+      observer.disconnect();
+      media.removeEventListener('change', stopIfNeeded);
+    };
+  }, []);
+
   const go = (next: number) => {
+    setDirection(next >= turn ? 'next' : 'previous');
     setTurn(next);
     const avatar = AVATARS[((next % count) + count) % count];
     if (avatar) onChange(avatar);
@@ -88,7 +145,7 @@ export function Turntable({
   const sizeHint = 0.82 + (scale - 0.75) * 0.32;
 
   return (
-    <div className="turntable glim-on-dark">
+    <div className="turntable glim-on-dark" data-entering={stageEntering || undefined}>
       <div
         className="turntable__stage"
         role="group"
@@ -128,13 +185,26 @@ export function Turntable({
                   zIndex: Math.round(place.scale * 100),
                 }}
               >
-                <Character avatar={avatar} state="idle" size={120} seed={avatar} alive={inFront} />
+                <span
+                  className="turntable__pose"
+                  data-front={inFront || undefined}
+                  data-avatar={avatar}
+                  data-entering={stageEntering || undefined}
+                >
+                  <Character
+                    avatar={avatar}
+                    state="idle"
+                    size={120}
+                    seed={avatar}
+                    reaction={reactions[avatar]}
+                  />
+                </span>
               </button>
             );
           })}
         </div>
       </div>
-      <div className="turntable__caption">
+      <div className="turntable__caption" data-turn={direction}>
         <button
           type="button"
           className="turntable__arrow"

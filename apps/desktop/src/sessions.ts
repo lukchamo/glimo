@@ -42,6 +42,7 @@ export interface Runner {
   ): { id: string; name: string };
   loadSettings(dir: string, env?: Env): { locale: string } & Record<string, unknown>;
   phrasesFor(locale: string): Record<string, unknown>;
+  phraseVariants(locale: string): Record<string, unknown>;
   lastQuestion?(lines: string[]): string | null;
 }
 
@@ -111,7 +112,7 @@ export function seedStatuses(
   known: ReadonlySet<string>,
 ): Record<string, unknown>[] {
   const settings = runner.loadSettings(glimoDir, {});
-  const say = runner.phrasesFor(settings.locale);
+  const variants = runner.phraseVariants(settings.locale);
   const seen = new Set(known);
   const statuses: Record<string, unknown>[] = [];
   for (const { sessionId, cwd, busy } of sessions) {
@@ -122,8 +123,15 @@ export function seedStatuses(
       agent,
       state: busy ? 'working' : 'idle',
       reason: busy ? 'working' : 'idle',
-      say: busy ? say.tool : say.start,
+      say: pickPhrase(variants[busy ? 'tool' : 'start'], String(sessionId)),
     });
   }
   return statuses;
+}
+
+export function pickPhrase(value: unknown, seed: string): string {
+  if (!Array.isArray(value) || !value.length) return String(value ?? '');
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return String(value[Math.abs(hash) % value.length]);
 }

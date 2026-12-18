@@ -22,12 +22,15 @@ import {
   agentFor,
   clip,
   loadSettings,
+  phraseVariants,
   redact,
   statusFor,
+  subagentFor,
   toolPhrase,
 } from '../bin/claude-hook.mjs';
 import { main } from '../bin/glimo.mjs';
 import {
+  codexEntries,
   hookEntries,
   hooks,
   isOurs,
@@ -46,6 +49,8 @@ const EVENTS = [
   'Stop',
   'Interrupt',
   'StopFailure',
+  'SubagentStart',
+  'SubagentStop',
   'SessionEnd',
 ];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -61,6 +66,27 @@ const tool = (name, input, event = 'PreToolUse') => ({
 });
 
 describe('event → status', () => {
+  it('names subagents from their role and makes ids fit the vitrina limit', () => {
+    const leader = { id: `cc-${'p'.repeat(48)}-abcd`, name: 'Person chosen name' };
+    const identity = (agent_type, locale = 'en', agent_id = '9f-3c-abc') =>
+      subagentFor({ agent_type, agent_id, cwd: '/workspace/glimo' }, leader, { locale });
+    expect(identity('Explore')).toEqual({ id: `${leader.id}-s9f3c`, name: 'Explorer · glimo' });
+    expect(identity('Explore', 'es')).toEqual({
+      id: `${leader.id}-s9f3c`,
+      name: 'Explorador · glimo',
+    });
+    expect(identity('Plan')).toMatchObject({ name: 'Planner · glimo' });
+    expect(identity('Plan', 'es')).toMatchObject({ name: 'Planificador · glimo' });
+    expect(identity('general-purpose')).toMatchObject({ name: 'Helper · glimo' });
+    expect(identity('general-purpose', 'es')).toMatchObject({ name: 'Ayudante · glimo' });
+    expect(identity('my-plugin:code-reviewer')).toMatchObject({ name: 'Code reviewer · glimo' });
+    expect(identity('my-plugin:code-reviewer', 'es')).toMatchObject({
+      name: 'Code reviewer · glimo',
+    });
+    expect(identity('Explore').id).toMatch(/^[a-z0-9][a-z0-9-]{0,63}$/);
+    expect(identity('', 'en')).toBeNull();
+  });
+
   it('maps every Claude Code event to a state, an ASP reason and a generic phrase', () => {
     const cases = [
       [{ hook_event_name: 'SessionStart', source: 'startup' }, 'idle', 'idle', 'Ready for a task'],
@@ -151,7 +177,12 @@ describe('event → status', () => {
     ];
     for (const [input, state, reason, say] of cases) {
       // The tool's kind ("terminal") rides along for the glim's gestures: see runner.test.mjs.
-      const { tools: _, ...status } = statusFor({ ...base, ...input }) ?? {};
+      const {
+        tools: _,
+        _phraseKey: __,
+        _phraseVariants: ___,
+        ...status
+      } = statusFor({ ...base, ...input }) ?? {};
       expect(status, JSON.stringify(input)).toEqual({
         state,
         reason,
@@ -337,6 +368,15 @@ describe('Claude Code settings', () => {
     expect(entries.PreToolUse[0].matcher).toBeUndefined();
   });
 
+  it('registers subagent events only for Claude Code', () => {
+    const entries = hookEntries(runner);
+    expect(entries.SubagentStart[0].hooks[0].async).toBe(true);
+    expect(entries.SubagentStop[0].hooks[0].async).toBe(true);
+    const codex = Object.keys(codexEntries(runner));
+    expect(codex).not.toContain('SubagentStart');
+    expect(codex).not.toContain('SubagentStop');
+  });
+
   it('with --approve the permission request waits for the answer, with a matching timeout', () => {
     const [handler] = hookEntries(runner, { approve: true, approveSeconds: 90 })
       .PermissionRequest[0].hooks;
@@ -478,7 +518,25 @@ function vitrina() {
     server.closeAllConnections();
     server.close();
   };
-  mock.statuses = () => requests.filter((r) => r.url.endsWith('/status')).map((r) => r.body);
+  mock.statuses = () =>
+    requests
+      .filter((r) => r.url.endsWith('/status'))
+      .map((r) => {
+        const body = r.body;
+        const variants = phraseVariants('en');
+        for (const [key, value] of Object.entries(variants)) {
+          if (key === 'allow' || key === 'deny' || key === 'mcp') continue;
+          const found = value.find(
+            (line) => body.say === line || body.say.startsWith(`${line} · `),
+          );
+          if (found) return { ...body, say: value[0] + body.say.slice(found.length) };
+        }
+        const mcp = /^Using (.+) tools( · .*)?$/.exec(body.say);
+        if (mcp) return { ...body, say: `Using ${mcp[1]} tools${mcp[2] ?? ''}` };
+        const otherMcp = /^(?:Working with|Checking) (.+?)(?: tools)?( · .*)?$/.exec(body.say);
+        if (otherMcp) return { ...body, say: `Using ${otherMcp[1]} tools${otherMcp[2] ?? ''}` };
+        return body;
+      });
   mock.until = async (found, ms = 5000) => {
     const end = Date.now() + ms;
     while (Date.now() < end) {
@@ -895,6 +953,48 @@ describe('the runner, end to end', () => {
     expect(JSON.stringify(sent.body)).not.toContain(SECRET);
   });
 
+  it('routes a subagent tool event to its own glim and leaves leader events on the leader', async () => {
+    await hook('PreToolUse', { agent_id: '9f3c', agent_type: 'Explore', tool_name: 'Read' });
+    expect(mock.statuses()).toEqual([
+      {
+        agent: { id: `${agentId()}-s9f3c`, name: 'Explorer · storefront' },
+        state: 'working',
+        reason: 'working',
+        say: 'Reading the codebase',
+        tools: ['file-reader'],
+        talkingTo: [agentId()],
+      },
+    ]);
+    mock.reset();
+    await hook('PreToolUse', { tool_name: 'Read' });
+    expect(mock.statuses()[0].agent.id).toBe(agentId());
+    expect(mock.statuses()[0]).not.toHaveProperty('talkingTo');
+  });
+
+  it('starts and stops subagent glims, and removes tracked ones at leader session end', async () => {
+    await hook('SubagentStart', { agent_id: '9f3c', agent_type: 'Explore' });
+    expect(mock.statuses()[0]).toMatchObject({
+      agent: { id: `${agentId()}-s9f3c`, name: 'Explorer · storefront' },
+      state: 'working',
+      say: 'Starting',
+      talkingTo: [agentId()],
+    });
+    mock.reset();
+    await hook('SubagentStop', { agent_id: '9f3c', agent_type: 'Explore' });
+    expect(mock.requests.at(-1).method).toBe('DELETE');
+    expect(mock.requests.at(-1).url).toContain(`${agentId()}-s9f3c`);
+
+    mock.reset();
+    await hook('SubagentStart', { agent_id: '9f3c', agent_type: 'Explore' });
+    mock.reset();
+    await hook('SessionEnd', { reason: 'other' });
+    const removals = mock.requests.filter((request) => request.method === 'DELETE');
+    expect(removals.some((request) => request.url.endsWith(`/agents/${agentId()}`))).toBe(true);
+    expect(removals.some((request) => request.url.endsWith(`/agents/${agentId()}-s9f3c`))).toBe(
+      true,
+    );
+  });
+
   it('keeps thinking when the session start of Codex is born after the prompt', async () => {
     const codex = (hook_event_name) =>
       runHook(
@@ -917,12 +1017,12 @@ describe('the runner, end to end', () => {
     expect(sent.url).toBe('/api/vitrinas/vtest/status');
     expect(sent.auth).toBe('Bearer gk_test');
     expect(sent.url).not.toContain('gk_');
-    expect(sent.body).toEqual({
+    expect(sent.body).toMatchObject({
       agent: { id: agentId(), name: 'Claude · storefront' },
       state: 'thinking',
       reason: 'queued',
-      say: 'Got a new task',
     });
+    expect(phraseVariants('en').prompt).toContain(sent.body.say);
   });
 
   it('never lets a prompt, a command or a path into the request', async () => {

@@ -64,8 +64,10 @@ describe('Claude Code sessions already open when Glimo starts', () => {
     ];
     const [busy, ready] = seedStatuses(sessions, runner as Runner, glimoDir, new Set());
     const fromHook = runner.agentFor({ session_id: SESSION, cwd: 'C:\\proyectos\\glimo' }, {}, {});
-    expect(busy).toMatchObject({ agent: fromHook, state: 'working', say: 'Trabajando' });
-    expect(ready).toMatchObject({ state: 'idle', say: 'Listo cuando quieras' });
+    expect(runner.phraseVariants('es').tool).toContain(busy?.say);
+    expect(runner.phraseVariants('es').start).toContain(ready?.say);
+    expect(busy).toMatchObject({ agent: fromHook, state: 'working' });
+    expect(ready).toMatchObject({ state: 'idle' });
     expect(JSON.stringify([busy, ready])).not.toContain('A title');
   });
 

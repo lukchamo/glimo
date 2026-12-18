@@ -114,63 +114,158 @@ export function redact(text) {
  */
 const PHRASES = {
   en: {
-    edit: 'Editing files',
-    run: 'Running a command',
-    read: 'Reading the codebase',
-    web: 'Searching the web',
-    helper: 'Delegating to a subagent',
-    mcp: (server) => `Using ${server} tools`,
-    tool: 'Working on it',
-    start: 'Ready for a task',
-    prompt: 'Got a new task',
-    question: 'Has a question for you',
-    plan: 'Has a plan ready for your review',
-    permission: 'Needs your permission',
-    input: 'Needs your input',
-    stop: 'Finished its turn',
-    background: 'Waiting for something running in the background',
-    stopped: 'Stopped before finishing',
-    stoppedNo: 'Stopped after your no',
-    limit: 'Out of usage until the limit resets',
-    resume: 'The limit reset: back to work',
-    auth: 'Needs you to sign in again',
-    failed: 'Stopped by an API error',
-    terminal: 'Needs your permission in the terminal',
-    denied: 'Got your no, looking for another way',
+    edit: ['Editing files', 'Changing files', 'Updating files'],
+    run: ['Running a command', 'Running a task', 'Executing a command'],
+    read: ['Reading the codebase', 'Looking through the code', 'Reviewing the codebase'],
+    web: ['Searching the web', 'Looking something up online', 'Checking the web'],
+    helper: ['Delegating to a subagent', 'Asking a subagent for help', 'Working with a subagent'],
+    mcp: (server) => [
+      `Using ${server} tools`,
+      `Working with ${server}`,
+      `Checking ${server} tools`,
+    ],
+    tool: ['Working on it', 'Taking care of it', 'Making progress'],
+    start: ['Ready for a task', 'Ready when you are', 'Here and ready to help'],
+    subagentStart: ['Starting', 'Getting started', 'Beginning work'],
+    prompt: ['Got a new task', 'Starting on your request', 'Working on your request'],
+    question: ['Has a question for you', 'Needs to ask you something', 'Has something to ask you'],
+    plan: [
+      'Has a plan ready for your review',
+      'Is ready for you to review its plan',
+      'Has a plan for you to review',
+    ],
+    permission: ['Needs your permission', 'Needs your approval', 'Is waiting for your permission'],
+    input: ['Needs your input', 'Needs a detail from you', 'Is waiting for your input'],
+    stop: ['Finished its turn', 'Finished this turn', 'Done with this turn'],
+    background: [
+      'Waiting for something running in the background',
+      'Waiting for a background task to finish',
+      'Waiting for background work to finish',
+    ],
+    stopped: ['Stopped before finishing', 'Paused before finishing', 'Stopped without finishing'],
+    stoppedNo: ['Stopped after your no', 'Stopped when you said no', 'Paused after your no'],
+    limit: [
+      'Out of usage until the limit resets',
+      'At the usage limit until it resets',
+      'Waiting for the usage limit to reset',
+    ],
+    resume: [
+      'The limit reset: back to work',
+      'The limit reset, so work can resume',
+      'Usage is back, continuing work',
+    ],
+    auth: [
+      'Needs you to sign in again',
+      'Needs you to sign in',
+      'Is waiting for you to sign in again',
+    ],
+    failed: ['Stopped by an API error', 'An API error stopped it', 'Stopped after an API error'],
+    terminal: [
+      'Needs your permission in the terminal',
+      'Is waiting for permission in the terminal',
+      'Needs you to approve this in the terminal',
+    ],
+    denied: [
+      'Got your no, looking for another way',
+      'You said no, so it is trying another way',
+      'Is looking for another way after your no',
+    ],
     allow: 'Allow',
     deny: 'Deny',
   },
   es: {
-    edit: 'Editando archivos',
-    run: 'Ejecutando un comando',
-    read: 'Leyendo el código',
-    web: 'Buscando en internet',
-    helper: 'Le paso una parte a un ayudante',
-    mcp: (server) => `Usando las herramientas de ${server}`,
-    tool: 'Trabajando',
-    start: 'Listo cuando quieras',
-    prompt: 'Pensando en lo que me pediste',
-    question: 'Tengo una pregunta para ti',
-    plan: 'Necesito tu visto bueno a un plan',
-    permission: 'Necesito tu permiso',
-    input: 'Necesito un dato tuyo',
-    stop: 'Terminé, te toca',
-    background: 'Espero a que termine algo en segundo plano',
-    stopped: 'Me detuve antes de terminar',
-    stoppedNo: 'Me detuve porque dijiste que no',
-    limit: 'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
-    resume: 'Se reinició tu límite: sigo trabajando',
-    auth: 'Necesito que vuelvas a iniciar sesión',
-    failed: 'Algo falló y tuve que parar',
-    terminal: 'Necesito tu permiso en la terminal',
-    denied: 'Entendí que no, busco otra forma',
+    edit: ['Editando archivos', 'Modificando archivos', 'Actualizando archivos'],
+    run: ['Ejecutando un comando', 'Corriendo una tarea', 'Poniendo en marcha un comando'],
+    read: ['Leyendo el código', 'Revisando el código', 'Mirando el proyecto'],
+    web: ['Buscando en internet', 'Consultando la web', 'Busco algo en internet'],
+    helper: [
+      'Le paso una parte a un ayudante',
+      'Un ayudante se encarga de una parte',
+      'Reparto el trabajo con un ayudante',
+    ],
+    mcp: (server) => [
+      `Usando las herramientas de ${server}`,
+      `Trabajando con ${server}`,
+      `Consultando ${server}`,
+    ],
+    tool: ['Trabajando', 'Sigo con ello', 'Avanzando con la tarea'],
+    start: ['Listo cuando quieras', 'Aquí estoy, dime qué hacemos', 'Preparado para empezar'],
+    subagentStart: ['Empezando', 'Poniéndome en marcha', 'Manos a la obra'],
+    prompt: ['Pensando en lo que me pediste', 'Empezando con tu pedido', 'Ya me ocupo de tu tarea'],
+    question: [
+      'Tengo una pregunta para ti',
+      'Quiero preguntarte algo',
+      'Necesito hacerte una pregunta',
+    ],
+    plan: [
+      'Necesito tu visto bueno a un plan',
+      'Tengo un plan para que revises',
+      'Quiero que revises mi plan',
+    ],
+    permission: ['Necesito tu permiso', 'Necesito que me des permiso', 'Espero tu autorización'],
+    input: ['Necesito un dato tuyo', 'Me falta un dato', 'Necesito que me cuentes algo'],
+    stop: ['Terminé, te toca', 'Ya terminé, sigo cuando quieras', 'Acabé por ahora, te toca'],
+    background: [
+      'Espero a que termine algo en segundo plano',
+      'Hay algo corriendo por detrás, lo espero',
+      'Sigue algo en marcha, espero a que acabe',
+    ],
+    stopped: ['Me detuve antes de terminar', 'Paré antes de acabar', 'Quedó a medias, paré antes'],
+    stoppedNo: [
+      'Me detuve porque dijiste que no',
+      'Paré cuando me dijiste que no',
+      'Entendí que no y me detuve',
+    ],
+    limit: [
+      'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
+      'Llegué al límite de uso. Vuelvo cuando se reinicie',
+      'Espero a que se reinicie tu límite para continuar',
+    ],
+    resume: [
+      'Se reinició tu límite: sigo trabajando',
+      'Ya se reinició tu límite y continúo',
+      'Tengo uso de nuevo, sigo con la tarea',
+    ],
+    auth: [
+      'Necesito que vuelvas a iniciar sesión',
+      'Necesito que inicies sesión otra vez',
+      'Vuelve a iniciar sesión para que pueda continuar',
+    ],
+    failed: [
+      'Algo falló y tuve que parar',
+      'Algo salió mal y me detuve',
+      'Hubo un error y tuve que parar',
+    ],
+    terminal: [
+      'Necesito tu permiso en la terminal',
+      'Espero tu permiso en la terminal',
+      'Necesito que lo apruebes en la terminal',
+    ],
+    denied: [
+      'Entendí que no, busco otra forma',
+      'Me dijiste que no, probaré otra opción',
+      'Vale, lo intento por otro lado',
+    ],
     allow: 'Permitir',
     deny: 'No permitir',
   },
 };
 
-/** The phrases for a locale; English when it is not one we speak. */
-export const phrasesFor = (locale) => PHRASES[locale] ?? PHRASES.en;
+const phraseTable = (locale) => PHRASES[locale] ?? PHRASES.en;
+/** First variant by default, kept as plain strings for desktop callers. */
+export const phrasesFor = (locale) =>
+  Object.fromEntries(
+    Object.entries(phraseTable(locale)).map(([key, value]) => [
+      key,
+      typeof value === 'function'
+        ? (arg) => value(arg)[0]
+        : Array.isArray(value)
+          ? value[0]
+          : value,
+    ]),
+  );
+/** All literal variants for callers that want to choose a line. */
+export const phraseVariants = phraseTable;
 
 /**
  * Claude Code tool → [kind of work, the tool's kind for the vitrina]. The glim reads the
@@ -449,6 +544,8 @@ export function awaitsBackground(input) {
 export function statusFor(input, { detail = false, root = '', locale = 'en' } = {}) {
   const tool = input.tool_name;
   const say = phrasesFor(locale);
+  const variants = phraseVariants(locale);
+  const phrase = (key) => ({ say: say[key], _phraseKey: key, _phraseVariants: variants[key] });
   const withDetail = (phrase) =>
     detail && tool ? clip(`${phrase} · ${detailFor(tool, input.tool_input, root)}`, 120) : phrase;
 
@@ -456,25 +553,38 @@ export function statusFor(input, { detail = false, root = '', locale = 'en' } = 
     case 'SessionStart':
       // After a compaction the session is in the middle of its work, not idle.
       if (input.source === 'compact') return null;
-      return { state: 'idle', reason: 'idle', say: say.start };
+      return { state: 'idle', reason: 'idle', ...phrase('start') };
     case 'UserPromptSubmit':
-      return { state: 'thinking', reason: 'queued', say: say.prompt };
+      return { state: 'thinking', reason: 'queued', ...phrase('prompt') };
     case 'PreToolUse':
     case 'PermissionRequest': {
       if (tool === 'AskUserQuestion') {
-        return { state: 'waiting', reason: 'input-required', say: say.question };
+        return { state: 'waiting', reason: 'input-required', ...phrase('question') };
       }
       if (tool === 'ExitPlanMode') {
-        return { state: 'waiting', reason: 'awaiting-approval', say: say.plan };
+        return { state: 'waiting', reason: 'awaiting-approval', ...phrase('plan') };
       }
       if (input.hook_event_name === 'PermissionRequest') {
-        return { state: 'waiting', reason: 'awaiting-approval', say: withDetail(say.permission) };
+        return {
+          state: 'waiting',
+          reason: 'awaiting-approval',
+          ...phrase('permission'),
+          say: withDetail(say.permission),
+        };
       }
       const kind = toolKind(tool);
+      const server = mcpServer(tool);
+      const phraseKey = server
+        ? `mcp:${server}`
+        : (TOOL_KINDS.find(([pattern]) => pattern.test(String(tool ?? '')))?.[1] ?? 'tool');
       return {
         state: 'working',
         reason: 'working',
+        ...phrase(phraseKey),
         say: withDetail(toolPhrase(tool, locale)),
+        _phraseVariants: server
+          ? variants.mcp(clip(server.replace(/[^\w .-]+/g, ' '), 40))
+          : variants[phraseKey],
         ...(kind ? { tools: [kind] } : {}),
       };
     }
@@ -484,27 +594,27 @@ export function statusFor(input, { detail = false, root = '', locale = 'en' } = 
         input.notification_type ??
         (/permission/i.test(String(input.message ?? '')) ? 'permission_prompt' : '');
       if (type === 'permission_prompt') {
-        return { state: 'waiting', reason: 'awaiting-approval', say: say.permission };
+        return { state: 'waiting', reason: 'awaiting-approval', ...phrase('permission') };
       }
       if (type === 'elicitation_dialog' || type === 'elicitation_url_dialog') {
-        return { state: 'waiting', reason: 'input-required', say: say.input };
+        return { state: 'waiting', reason: 'input-required', ...phrase('input') };
       }
       // Out of usage: the task picks up again on its own when the limit resets, or it stays
       // tired (an empty battery) until then.
       if (type === 'quota_auto_resume_fired') {
-        return { state: 'working', reason: 'working', say: say.resume };
+        return { state: 'working', reason: 'working', ...phrase('resume') };
       }
       if (type === 'quota_auto_resume_disabled') {
-        return { state: 'tired', reason: 'rate-limited', say: say.limit };
+        return { state: 'tired', reason: 'rate-limited', ...phrase('limit') };
       }
       return null;
     }
     case 'Stop':
       // The turn is over but the job is not: something it left running will wake it up.
       if (awaitsBackground(input)) {
-        return { state: 'working', reason: 'background', say: say.background };
+        return { state: 'working', reason: 'background', ...phrase('background') };
       }
-      return { state: 'done', reason: 'completed', say: say.stop };
+      return { state: 'done', reason: 'completed', ...phrase('stop') };
     // The turn was cut short (Esc, a "no" that ends it, a rewind, or the service). Stop does
     // not run then, so without this the glim kept working forever. It did not finish: it
     // rests and waits for you.
@@ -512,16 +622,16 @@ export function statusFor(input, { detail = false, root = '', locale = 'en' } = 
       return {
         state: 'idle',
         reason: 'idle',
-        say: input.reason === 'permission_denied' ? say.stoppedNo : say.stopped,
+        ...(input.reason === 'permission_denied' ? phrase('stoppedNo') : phrase('stopped')),
       };
     case 'StopFailure':
       if (input.error === 'rate_limit') {
-        return { state: 'tired', reason: 'rate-limited', say: say.limit };
+        return { state: 'tired', reason: 'rate-limited', ...phrase('limit') };
       }
       if (input.error === 'authentication_failed') {
-        return { state: 'blocked', reason: 'auth-error', say: say.auth };
+        return { state: 'blocked', reason: 'auth-error', ...phrase('auth') };
       }
-      return { state: 'blocked', reason: 'failed', say: say.failed };
+      return { state: 'blocked', reason: 'failed', ...phrase('failed') };
     case 'SessionEnd':
       return { remove: true };
     default:
@@ -544,6 +654,42 @@ export function agentFor(input, settings = {}, env = process.env) {
     id: `${codex ? 'cx' : 'cc'}-${project}-${session}`,
     name: clip(settings.name, 40) || clip(`${codex ? 'Codex' : 'Claude'} · ${folder}`, 40),
   };
+}
+
+const INTERNAL_AGENT_TYPES = new Set(['']);
+const BUILTIN_AGENT_NAMES = {
+  Explore: ['Explorer', 'Explorador'],
+  Plan: ['Planner', 'Planificador'],
+  'general-purpose': ['Helper', 'Ayudante'],
+  'statusline-setup': ['Helper', 'Ayudante'],
+  'claude-code-guide': ['Helper', 'Ayudante'],
+};
+
+/** Identity for one real Claude subagent, with no prompt or description involved. */
+export function subagentFor(input, leader, settings = {}) {
+  const type = String(input.agent_type ?? '').trim();
+  if (
+    !type ||
+    type === String(settings.agentType ?? '') ||
+    type === leader.name ||
+    INTERNAL_AGENT_TYPES.has(type)
+  )
+    return null;
+  const names = BUILTIN_AGENT_NAMES[type];
+  const role = names
+    ? names[settings.locale === 'es' ? 1 : 0]
+    : (type.includes(':') ? type.split(':').at(-1) : type)
+        .replace(/-/g, ' ')
+        .replace(/^./, (c) => c.toUpperCase());
+  const suffix = slug(input.agent_id).replace(/-/g, '').slice(0, 4);
+  if (!suffix) return null;
+  const folder =
+    String(input.cwd ?? '')
+      .split(/[\\/]+/)
+      .filter(Boolean)
+      .at(-1) || 'project';
+  const id = `${leader.id}-s${suffix}`.slice(0, 64);
+  return { id, name: clip(`${role} · ${folder}`, 40) };
 }
 
 // ---------- configuration ----------
@@ -670,7 +816,7 @@ function sweep(base) {
 }
 
 /** The folder of this session, or null: without it the hook still works, statelessly. */
-function openSession(settings, input) {
+function openSession(settings, input, agentId = '') {
   try {
     const uid = typeof process.getuid === 'function' ? process.getuid() : 'u';
     const base = join(tmpdir(), `glimo-hooks-${uid}`);
@@ -682,7 +828,7 @@ function openSession(settings, input) {
     const safe = (text) => String(text ?? '').replace(/[^A-Za-z0-9_-]+/g, '');
     const dir = join(
       base,
-      `${safe(settings.id).slice(0, 32)}-${safe(input.session_id).slice(0, 80) || 'session'}`,
+      `${safe(settings.id).slice(0, 32)}-${safe(input.session_id).slice(0, 80) || 'session'}${agentId ? `-${safe(agentId).slice(0, 80)}` : ''}`,
     );
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     return dir;
@@ -715,6 +861,7 @@ const after = (key) =>
 const eventFile = (dir, key) => join(dir, `e-${String(key).padStart(17, '0')}-${process.pid}.json`);
 const approvalFile = (dir) => join(dir, 'approval.json');
 const refusedFile = (dir) => join(dir, 'refused.json');
+const phraseChoicesFile = (dir) => join(dir, 'phrase-choices.json');
 const sendingFile = (dir) => join(dir, 'sending.json');
 const signature = (body) =>
   JSON.stringify([body.state, body.say, (body.actions ?? []).map((action) => action.id)]);
@@ -787,9 +934,34 @@ function notePosted(dir, seq, body) {
     sig: body.remove ? 'gone' : signature(body),
     state: body.remove ? null : body.state,
     actions: Boolean(body.actions),
+    phraseKey: body._phraseKey ?? null,
+    phraseText: body._phraseText ?? null,
     at: Date.now(),
   });
   for (const record of numbered(dir, 'p')) if (record.key < order) forget(record.file);
+}
+
+function chooseStatusPhrase(dir, status) {
+  if (!status._phraseKey || !Array.isArray(status._phraseVariants)) return status;
+  const { _phraseKey: key, _phraseVariants: variants } = status;
+  const first = variants[0];
+  const suffix = status.say.startsWith(first) ? status.say.slice(first.length) : '';
+  const identity = `${key}${suffix ? '|detail' : ''}`;
+  const available = variants.map((variant) => `${variant}${suffix}`);
+  const choices = readJson(phraseChoicesFile(dir)) ?? {};
+  let chosen = choices[identity];
+  // The same thing said again keeps its words; something new to say picks again.
+  if (!available.includes(chosen) || lastPosted(dir)?.phraseKey !== key) {
+    const prior = choices[key];
+    const pool = available.filter((variant) => variant !== prior);
+    chosen = (pool.length ? pool : available)[
+      Math.floor(Math.random() * (pool.length || available.length))
+    ];
+    choices[identity] = chosen;
+    choices[key] = chosen;
+    writeJson(phraseChoicesFile(dir), choices);
+  }
+  return { ...status, say: chosen, _phraseText: chosen };
 }
 
 const backingOff = (dir) => Date.now() - (readJson(refusedFile(dir))?.at ?? 0) < BACKOFF_MS;
@@ -827,7 +999,13 @@ async function send(ctx, body) {
  */
 async function publish(ctx, status, key, patient = false) {
   const { dir } = ctx;
-  const body = { agent: ctx.agent, ...status };
+  const chosen = dir ? chooseStatusPhrase(dir, status) : status;
+  const { _phraseKey, _phraseVariants, _phraseText, ...publicStatus } = chosen;
+  const body = { agent: ctx.agent, ...publicStatus };
+  Object.defineProperties(body, {
+    _phraseKey: { value: _phraseKey },
+    _phraseText: { value: _phraseText },
+  });
   // Nowhere to keep state: say it anyway.
   if (!dir) return Boolean(await send(ctx, body));
   try {
@@ -911,6 +1089,48 @@ async function leave(ctx, key) {
   if (dir) prune(dir, key);
 }
 
+const subagentsFile = (dir) => join(dir, 'subagents.json');
+function trackedSubagents(dir) {
+  if (!dir) return [];
+  const entries = readJson(subagentsFile(dir));
+  return Array.isArray(entries) ? entries.filter((entry) => typeof entry?.id === 'string') : [];
+}
+function rememberSubagent(dir, agent, now = Date.now()) {
+  if (!dir) return false;
+  const entries = trackedSubagents(dir);
+  const found = entries.find((entry) => entry.id === agent.id);
+  if (!found && entries.length >= 8) return false;
+  const next = found
+    ? entries.map((entry) => (entry.id === agent.id ? { ...entry, lastSeen: now } : entry))
+    : [...entries, { ...agent, lastSeen: now }];
+  writeJson(subagentsFile(dir), next);
+  return true;
+}
+function touchSubagent(dir, id, now = Date.now()) {
+  if (!dir) return;
+  const entries = trackedSubagents(dir);
+  writeJson(
+    subagentsFile(dir),
+    entries.map((entry) => (entry.id === id ? { ...entry, lastSeen: now } : entry)),
+  );
+}
+async function leaveTracked(ctx, input, key, staleOnly = false) {
+  const entries = trackedSubagents(ctx.dir);
+  if (!entries.length) return;
+  const remaining = [];
+  const leaving = [];
+  for (const entry of entries) {
+    if (staleOnly && Date.now() - Number(entry.lastSeen ?? 0) <= 10 * 60_000) {
+      remaining.push(entry);
+      continue;
+    }
+    const dir = openSession(ctx.settings, input, entry.agentId);
+    leaving.push(leave({ ...ctx, dir, agent: { id: entry.id, name: entry.name } }, key));
+  }
+  await Promise.all(leaving);
+  if (ctx.dir && remaining.length !== entries.length) writeJson(subagentsFile(ctx.dir), remaining);
+}
+
 /**
  * Opt-in ("--approve"): Claude Code asks for permission and the person answers from the
  * vitrina. Prints the decision Claude Code expects from a PermissionRequest hook. With no
@@ -932,14 +1152,20 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
     return;
   }
   const mine = () => readJson(approvalFile(dir))?.nonce === nonce;
+  const chosenStatus = chooseStatusPhrase(dir, status);
+  const { _phraseKey, _phraseVariants, _phraseText, ...publicStatus } = chosenStatus;
   const body = {
     agent,
-    ...status,
+    ...publicStatus,
     actions: [
       { id: allow, label: ctx.say.allow, kind: 'primary', sensitive: true },
       { id: deny, label: ctx.say.deny, kind: 'secondary' },
     ],
   };
+  Object.defineProperties(body, {
+    _phraseKey: { value: _phraseKey },
+    _phraseText: { value: _phraseText },
+  });
 
   try {
     let shown = key;
@@ -988,7 +1214,17 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
 
     if (!decision) {
       // Nobody answered here. The buttons go away and the terminal takes over.
-      await publish(ctx, { ...status, say: ctx.say.terminal }, after(shown));
+      await publish(
+        ctx,
+        {
+          state: status.state,
+          reason: status.reason,
+          say: ctx.say.terminal,
+          _phraseKey: 'terminal',
+          _phraseVariants: phraseVariants(ctx.settings.locale).terminal,
+        },
+        after(shown),
+      );
       return;
     }
     const allowed = decision.actionId === allow;
@@ -1003,7 +1239,15 @@ async function askOnVitrina(ctx, status, { key, thread, seconds, afterAllow }) {
     await new Promise((resolve) => process.stdout.write(`${JSON.stringify(output)}\n`, resolve));
     await publish(
       ctx,
-      allowed ? afterAllow : { state: 'thinking', reason: 'queued', say: ctx.say.denied },
+      allowed
+        ? afterAllow
+        : {
+            state: 'thinking',
+            reason: 'queued',
+            say: ctx.say.denied,
+            _phraseKey: 'denied',
+            _phraseVariants: phraseVariants(ctx.settings.locale).denied,
+          },
       after(shown),
     );
   } finally {
@@ -1017,19 +1261,68 @@ export async function run(input, settings, env = process.env) {
   const event = input.hook_event_name;
   const root = (settings.app !== 'codex' && env.CLAUDE_PROJECT_DIR) || input.cwd || '';
   const options = { detail: settings.detail, root, locale: settings.locale };
-  const status = await statusAtEnd(input, settings, options);
+  const leaderDir = openSession(settings, input);
+  const leader = remembered(
+    leaderDir,
+    agentFor(input, settings, env),
+    Boolean(clip(settings.name, 40)),
+  );
+  const ctx = {
+    dir: leaderDir,
+    api: connect(settings),
+    agent: leader,
+    say: phrasesFor(settings.locale),
+    settings,
+  };
+  const subagent = settings.app === 'codex' ? null : subagentFor(input, leader, settings);
+  const hasAgentId = Boolean(String(input.agent_id ?? '').trim());
+  const isSubagentEvent = hasAgentId && !(event === 'PermissionRequest' && settings.approve);
+  if (event === 'SessionEnd' && !hasAgentId) await leaveTracked(ctx, input, BORN);
+  if (event === 'Stop' && !hasAgentId) await leaveTracked(ctx, input, BORN, true);
+  if (hasAgentId && !subagent && isSubagentEvent) return;
+  if (
+    isSubagentEvent &&
+    leaderDir &&
+    !rememberSubagent(leaderDir, { ...subagent, agentId: input.agent_id })
+  )
+    return;
+  const dir = isSubagentEvent ? openSession(settings, input, input.agent_id) : leaderDir;
+  const agent = isSubagentEvent ? subagent : leader;
+  const status =
+    event === 'SubagentStart'
+      ? {
+          state: 'working',
+          reason: 'working',
+          say: phrasesFor(settings.locale).subagentStart,
+          _phraseKey: 'subagentStart',
+          _phraseVariants: phraseVariants(settings.locale).subagentStart,
+        }
+      : event === 'SubagentStop'
+        ? { remove: true }
+        : isSubagentEvent
+          ? statusFor(input, options)
+          : await statusAtEnd(input, settings, options);
   if (!status) return;
-
-  const dir = openSession(settings, input);
-  const agent = remembered(dir, agentFor(input, settings, env), Boolean(clip(settings.name, 40)));
-  const ctx = { dir, api: connect(settings), agent, say: phrasesFor(settings.locale) };
+  if (isSubagentEvent) touchSubagent(leaderDir, agent.id);
+  const routed = { ...ctx, dir, agent };
   const lag = settings.app === 'codex' && event === 'SessionStart' ? CODEX_START_LAG : 0;
   const key = BORN + (event === 'PermissionRequest' ? HEAD_START : 0) - lag;
-  if (status.remove) return leave(ctx, key);
+  if (status.remove) {
+    if (isSubagentEvent) {
+      if (leaderDir) {
+        writeJson(
+          subagentsFile(leaderDir),
+          trackedSubagents(leaderDir).filter((entry) => entry.id !== agent.id),
+        );
+      }
+      return leave(routed, key);
+    }
+    return leave(ctx, key);
+  }
 
   // Subagents fire the same hooks with the same session id: `agent_id` tells them apart.
-  const thread = String(input.agent_id ?? '');
-  const pending = dir && pendingApproval(dir);
+  const thread = isSubagentEvent ? String(input.agent_id) : '';
+  const pending = !isSubagentEvent && dir && pendingApproval(dir);
   if (pending) {
     // While a request waits on the vitrina, "waiting for you" keeps the floor. Only a
     // later event on the same thread ends it: that thread moved on, so the prompt was
@@ -1047,19 +1340,25 @@ export async function run(input, settings, env = process.env) {
   if (event === 'Notification' && dir && lastPosted(dir)?.state === 'waiting') return;
 
   if (
+    !isSubagentEvent &&
     event === 'PermissionRequest' &&
     settings.approve &&
     dir &&
     !NEEDS_THE_TERMINAL.has(input.tool_name)
   ) {
-    return askOnVitrina(ctx, status, {
+    return askOnVitrina(routed, status, {
       key,
       thread,
       seconds: settings.approveSeconds,
       afterAllow: statusFor({ ...input, hook_event_name: 'PreToolUse' }, options),
     });
   }
-  await publish(ctx, status, key, event === 'PreToolUse');
+  await publish(
+    routed,
+    { ...status, ...(isSubagentEvent ? { talkingTo: [leader.id] } : {}) },
+    key,
+    event === 'PreToolUse',
+  );
 }
 
 function readStdin() {

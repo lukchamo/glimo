@@ -24,6 +24,8 @@ const SCALES = [0.75, 1, 1.25, 1.5] as const;
  * should not swap the one on your screen three times.
  */
 const SETTLE_MS = 380;
+/** The longest part of the opening entrance (stage, characters, notebook heads), with margin. */
+const ENTRANCE_MS = 1400;
 
 type Ais = Record<Ai, boolean>;
 
@@ -61,11 +63,57 @@ export default function DeskPage({ path }: { path: string }) {
   const now = useNow(sorted.some((agent) => callsYou(agent.state)));
   const [intro, setIntro] = useState(false);
   const introduced = useRef(false);
+  const [entranceActive, setEntranceActive] = useState(false);
+  const seenAgents = useRef(
+    new Map<string, { state: string; arrivedAt?: number; changedAt?: number }>(),
+  );
+  const agentListStarted = useRef(false);
   const [choice, setChoice] = useState<Choice | null>(null);
+  const hasChoice = choice !== null;
   const [picked, setPicked] = useState<Ai>('claude');
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [busy, setBusy] = useState<Ai | null>(null);
   const [failed, setFailed] = useState<Ai | null>(null);
+
+  useEffect(() => {
+    let frame = 0;
+    let done: ReturnType<typeof setTimeout> | undefined;
+    let lastPlayed = 0;
+    let wasHidden = document.visibilityState !== 'visible';
+    const play = () => {
+      cancelAnimationFrame(frame);
+      setEntranceActive(false);
+      frame = requestAnimationFrame(() => setEntranceActive(true));
+      lastPlayed = Date.now();
+      // Over once everything has come in: a turntable re-keyed for another AI must not replay it.
+      clearTimeout(done);
+      done = setTimeout(() => setEntranceActive(false), ENTRANCE_MS);
+    };
+    const visible = () => {
+      if (!hasChoice) return;
+      if (document.visibilityState !== 'visible') {
+        wasHidden = true;
+        return;
+      }
+      if (wasHidden) {
+        wasHidden = false;
+        if (document.querySelector('.desk__hero') && Date.now() - lastPlayed >= 2000) play();
+        return;
+      }
+      if (lastPlayed === 0)
+        frame = requestAnimationFrame(() => {
+          if (document.visibilityState === 'visible' && document.querySelector('.desk__hero'))
+            play();
+        });
+    };
+    document.addEventListener('visibilitychange', visible);
+    if (document.visibilityState === 'visible') visible();
+    return () => {
+      document.removeEventListener('visibilitychange', visible);
+      cancelAnimationFrame(frame);
+      clearTimeout(done);
+    };
+  }, [hasChoice]);
 
   useEffect(() => {
     document.title = copy.desk.title;
@@ -147,6 +195,31 @@ export default function DeskPage({ path }: { path: string }) {
     if (!now || now[ai] !== wanted) setFailed(ai);
   };
   const sizeIndex = choice ? Math.max(0, SCALES.indexOf(choice.scale as never)) : 1;
+  const arrivingAgents = new Set<string>();
+  const changedStates = new Set<string>();
+  const presentIds = new Set<string>();
+  const eventNow = Date.now();
+  for (const agent of sorted) {
+    const id = agent.agent.id;
+    presentIds.add(id);
+    const previous = seenAgents.current.get(id);
+    if (previous === undefined) {
+      seenAgents.current.set(id, {
+        state: agent.state,
+        ...(agentListStarted.current ? { arrivedAt: eventNow } : {}),
+      });
+    } else if (previous.state !== agent.state) {
+      seenAgents.current.set(id, { ...previous, state: agent.state, changedAt: eventNow });
+    }
+    const current = seenAgents.current.get(id);
+    if (current?.arrivedAt !== undefined && eventNow - current.arrivedAt < 600)
+      arrivingAgents.add(id);
+    if (current?.changedAt !== undefined && eventNow - current.changedAt < 600)
+      changedStates.add(id);
+  }
+  for (const id of seenAgents.current.keys())
+    if (!presentIds.has(id)) seenAgents.current.delete(id);
+  if (sorted.length > 0) agentListStarted.current = true;
 
   return (
     <main id="main" className="desk">
@@ -155,7 +228,11 @@ export default function DeskPage({ path }: { path: string }) {
           <span className="desk__brand">glimo</span>
         </header>
         {choice && character && (
-          <section className="desk__hero" aria-labelledby="desk-character">
+          <section
+            className="desk__hero"
+            data-entering={entranceActive || undefined}
+            aria-labelledby="desk-character"
+          >
             <h2 id="desk-character" className="desk__hero-title">
               {choice.slots.length > 1 ? copy.desk.characters : copy.desk.character}
             </h2>
@@ -190,6 +267,7 @@ export default function DeskPage({ path }: { path: string }) {
               value={character.avatar}
               scale={choice.scale}
               onChange={pickAvatar}
+              stageEntering={entranceActive}
             />
             <ul className="desk__shown-list">
               {AIS.filter((ai) => choice.slots.includes(ai.id)).map((ai) => {
@@ -243,7 +321,10 @@ export default function DeskPage({ path }: { path: string }) {
         )}
       </div>
 
-      <div className={`desk__notebook${intro ? ' desk__notebook--intro' : ''}`}>
+      <div
+        className={`desk__notebook${intro ? ' desk__notebook--intro' : ''}`}
+        data-entering={entranceActive || undefined}
+      >
         <header className="desk__head">
           <span className="desk__live" data-on={sorted.length > 0 || undefined}>
             <span className="desk__live-dot" aria-hidden="true" />
@@ -313,7 +394,13 @@ export default function DeskPage({ path }: { path: string }) {
                     ? sinceLabel(locale, agent.updatedAt, now)
                     : null;
                 return (
-                  <li key={agent.agent.id} className="desk__agent" data-state={agent.state}>
+                  <li
+                    key={agent.agent.id}
+                    className="desk__agent"
+                    data-state={agent.state}
+                    data-arrival={(arrivingAgents.has(agent.agent.id) && !intro) || undefined}
+                    data-state-changed={changedStates.has(agent.agent.id) || undefined}
+                  >
                     <Glim state={agent.state} size={40} seed={agent.agent.id} alt="" />
                     <span className="desk__agent-text">
                       <span className="desk__agent-name">{agent.agent.name}</span>
@@ -322,8 +409,8 @@ export default function DeskPage({ path }: { path: string }) {
                       </span>
                     </span>
                     <span className="desk__agent-state">
-                      <span className="desk__state-dot" aria-hidden="true" />
-                      <span>{STATE_LABEL[locale][agent.state]}</span>
+                      <span key={agent.state} className="desk__state-dot" aria-hidden="true" />
+                      <span key={`${agent.state}-label`}>{STATE_LABEL[locale][agent.state]}</span>
                       {since ? <span className="desk__agent-since">{since}</span> : null}
                     </span>
                   </li>
@@ -345,7 +432,13 @@ export default function DeskPage({ path }: { path: string }) {
               <p className="desk__hint">{copy.desk.roomHint}</p>
             </div>
             <div className="desk__room-box">
-              <Room agents={sorted} />
+              <Room
+                agents={sorted}
+                characters={{
+                  claude: choice?.characters.claude?.avatar,
+                  codex: choice?.characters.codex?.avatar,
+                }}
+              />
             </div>
           </section>
         )}

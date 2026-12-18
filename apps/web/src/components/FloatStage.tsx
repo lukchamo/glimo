@@ -10,9 +10,13 @@ import { type Reaction, reactionBetween, taskFromStatus } from '@glimo/glim';
 import type { GlimoStatus } from '@glimo/spec';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { Character as Pick } from '../lib/characters';
+import { TOOL_GESTURE_GAP_MS } from '../lib/gestureTiming';
 import { useCopy, useLocale } from '../lib/i18n';
 import { motionOff } from '../lib/motion';
 import { createSwing } from '../lib/swing';
+
+export { TOOL_GESTURE_GAP_MS } from '../lib/gestureTiming';
+
 import {
   shouldWarnUsage,
   type Usage,
@@ -78,11 +82,12 @@ const STROLL_MS = 1500;
 const isNews = (state: string): state is 'done' | 'waiting' | 'tired' =>
   state === 'done' || state === 'waiting' || state === 'tired';
 
-/**
- * Claude Code reports every tool it uses, sometimes every few seconds: the "new tool" gesture
- * plays at most once in this long, so the character does not keep turning round.
- */
-export const TOOL_GESTURE_GAP_MS = 15_000;
+export function pickFloatFallback(variants: readonly string[], newsId: string): string {
+  if (variants.length === 0) return '';
+  let hash = 0;
+  for (const char of newsId) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return variants[Math.abs(hash) % variants.length] ?? '';
+}
 
 /**
  * The gesture a new status earns besides the news (which has its own): "relief" when it got
@@ -247,11 +252,13 @@ export function FloatStage({
     const same = before && before.agent.id === now.agent.id && before.state === kind;
     if (same || (!before && kind !== 'tired')) return playGesture();
     const fallback = {
-      done: text.float.done,
-      waiting: text.float.needsYou,
-      tired: text.float.outOfUsage,
+      done: text.float.variants.done,
+      waiting: text.float.variants.needsYou,
+      tired: text.float.variants.outOfUsage,
     };
-    const said = now.say || fallback[kind];
+    const fallbackVariants = fallback[kind];
+    const fallbackText = pickFloatFallback(fallbackVariants, key);
+    const said = now.say || fallbackText;
     setNews({ kind, text: said, id: key, stay: false });
     // Out of usage: it tells you, but it does not cheer, talk or call you. Nothing to do now.
     if (kind === 'tired') return;

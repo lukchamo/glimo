@@ -135,6 +135,45 @@ describe('web app manifests', () => {
   });
 });
 
+describe('desk motion accessibility', () => {
+  const css = readFileSync(new URL('../src/styles/site.css', import.meta.url), 'utf8');
+  const reducedStart = css.indexOf(
+    '@media (prefers-reduced-motion: reduce) {',
+    css.indexOf('.desk__notebook--intro'),
+  );
+  const reducedEnd = css.indexOf('\n}', reducedStart) + 2;
+  const reducedRules = css.slice(reducedStart, reducedEnd);
+  const motionOffRules = css
+    .slice(css.indexOf(':root[data-glim-motion="off"] .desk__notebook--intro'))
+    .replaceAll(':root[data-glim-motion="off"] ', '');
+
+  it('turns every new movement off for reduced motion and motion-off mode', () => {
+    const selectors = [
+      '.desk__hero .turntable[data-entering]',
+      '.desk__hero .turntable__pose[data-entering]',
+      '.turntable__pose',
+      '.desk__hero[data-entering] .desk__hero-title',
+      '.desk__hero[data-entering] .desk__hero-hint',
+      '.desk__hero[data-entering] .turntable__caption',
+      '.desk__notebook[data-entering] > .desk__head',
+      '.desk__notebook[data-entering] .desk__section-head',
+      '.desk__agent[data-arrival]',
+      '.desk__agent[data-state-changed] .desk__state-dot',
+      '.desk__live[data-on] .desk__live-dot',
+      '.room__seat[data-arrival]',
+      '.turntable__name-word',
+      '.turntable__about',
+    ];
+    for (const selector of selectors) {
+      expect(reducedRules).toContain(selector);
+      expect(motionOffRules).toContain(selector);
+    }
+    expect(motionOffRules).toContain('.room[data-motion-off] .room__seat[data-arrival]');
+    expect(reducedRules).toContain('animation: none;');
+    expect(motionOffRules).toContain('animation: none;');
+  });
+});
+
 describe('skills catalog', () => {
   it('every skill is complete, bilingual and points to a folder in the repo', () => {
     expect(catalog.length).toBeGreaterThanOrEqual(7);

@@ -72,6 +72,7 @@ import { frontApp, fullscreenEnded, isAway, watchFront, watchFullscreen } from '
 import {
   type OpenSession,
   openSessions,
+  pickPhrase,
   type Runner,
   seedStatuses,
   sessionAction,
@@ -714,7 +715,7 @@ function followClaudeSessions(dir: string, runner: Runner, seeded: OpenSession[]
       const snapshot = (await (await fetch(base)).json()) as { agents?: LocalStatus[] };
       const byAgent = new Map((snapshot.agents ?? []).map((status) => [status.agent.id, status]));
       const settings = runner.loadSettings(glimoDir(), {});
-      const say = runner.phrasesFor(settings.locale) as Record<string, string>;
+      const variants = runner.phraseVariants(settings.locale) as Record<string, string[]>;
       for (const [pid, followed] of active) {
         const next = current.get(pid) ?? null;
         const question =
@@ -739,7 +740,11 @@ function followClaudeSessions(dir: string, runner: Runner, seeded: OpenSession[]
         if (action && action !== 'remove') {
           const state = action;
           const phrase =
-            action === 'working' ? say.tool : action === 'waiting' ? question : say.stop;
+            action === 'working'
+              ? pickPhrase(variants.tool, followed.session.sessionId)
+              : action === 'waiting'
+                ? question
+                : pickPhrase(variants.stop, followed.session.sessionId);
           await fetch(`${base}/status`, {
             method: 'POST',
             headers,
@@ -772,7 +777,7 @@ function followClaudeSessions(dir: string, runner: Runner, seeded: OpenSession[]
           agent,
           state: session.busy ? 'working' : 'idle',
           reason: session.busy ? 'working' : 'idle',
-          say: session.busy ? say.tool : say.start,
+          say: pickPhrase(session.busy ? variants.tool : variants.start, session.sessionId),
         };
         await fetch(`${base}/status`, { method: 'POST', headers, body: JSON.stringify(status) });
         active.set(pid, { session, agentId: agent.id, postedAt: Date.now() });
@@ -822,12 +827,17 @@ async function lookAtCodex(): Promise<boolean> {
       const runner = (await import(
         pathToFileURL(join(hookDir(), 'claude-hook.mjs')).href
       )) as Runner;
-      const say = runner.phrasesFor(runner.loadSettings(glimoDir(), {}).locale);
+      const variants = runner.phraseVariants(runner.loadSettings(glimoDir(), {}).locale);
       const agent = { id: CODEX_OPEN_ID, name: AI_NAME.codex };
       await fetch(`${base}/status`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ agent, state: 'idle', reason: 'idle', say: say.start }),
+        body: JSON.stringify({
+          agent,
+          state: 'idle',
+          reason: 'idle',
+          say: pickPhrase(variants.start, CODEX_OPEN_ID),
+        }),
       });
     }
     return open;

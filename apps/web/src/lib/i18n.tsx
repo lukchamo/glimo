@@ -212,6 +212,15 @@ const en = {
     },
     done: 'Done, your turn',
     needsYou: 'I need you for a moment',
+    variants: {
+      done: ['Done, your turn', 'Finished for now, over to you', 'That is done, your turn'],
+      needsYou: ['I need you for a moment', 'I need a moment of your time', 'I am waiting for you'],
+      outOfUsage: [
+        "I ran out of usage for now. I'll be back when your limit resets",
+        'I reached the usage limit. I will be back when it resets',
+        'I am waiting for your usage limit to reset',
+      ],
+    },
     usageLeft: (percent: number, when: string) => `${percent}% of usage left. Renews ${when}`,
     usageWarning: (percent: number, when: string) =>
       `I have used ${percent}% of my limit. It renews ${when}`,
@@ -252,8 +261,8 @@ const en = {
     aiFailed: 'I could not change it. Try again.',
     agents: 'Connected AIs',
     agentsEmpty: 'No AI is connected yet. Open Claude Code and it shows up here.',
-    room: 'The room',
-    roomHint: 'Everyone together. When one of them has news, the others turn to look.',
+    room: 'The workshop',
+    roomHint: 'They work side by side. When one has news, the others turn to look.',
     roomAlone: 'Connect more AIs and they show up here, together.',
     talkingTo: (name: string) => `Talking to ${name}`,
   },
@@ -551,6 +560,19 @@ const es: Dict = {
     },
     done: 'Terminé, te toca',
     needsYou: 'Te necesito un momento',
+    variants: {
+      done: ['Terminé, te toca', 'Ya acabé, sigo cuando quieras', 'Listo por ahora, te toca'],
+      needsYou: [
+        'Te necesito un momento',
+        'Te espero, es un momento',
+        'Cuando puedas, te necesito',
+      ],
+      outOfUsage: [
+        'Me quedé sin uso por ahora. Vuelvo cuando se reinicie tu límite',
+        'Llegué al límite de uso. Vuelvo cuando se reinicie',
+        'Espero a que se reinicie tu límite para continuar',
+      ],
+    },
     usageLeft: (percent: number, when: string) =>
       `Me queda el ${percent}% de uso. Se renueva ${when}`,
     usageWarning: (percent: number, when: string) =>
@@ -591,8 +613,8 @@ const es: Dict = {
     aiFailed: 'No pude cambiarlo. Inténtalo de nuevo.',
     agents: 'IAs conectadas',
     agentsEmpty: 'Todavía no hay ninguna IA conectada. Abre Claude Code y aparece aquí.',
-    room: 'La sala',
-    roomHint: 'Todas juntas. Cuando una tiene novedades, las demás se giran a mirarla.',
+    room: 'El taller',
+    roomHint: 'Trabajan codo con codo. Cuando una tiene novedades, las demás se giran a mirarla.',
     roomAlone: 'Conecta más IAs y aparecen aquí, juntas.',
     talkingTo: (name: string) => `Hablando con ${name}`,
   },

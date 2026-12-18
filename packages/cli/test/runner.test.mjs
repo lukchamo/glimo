@@ -10,6 +10,8 @@ import {
   closingQuestion,
   lastQuestion,
   loadSettings,
+  phrasesFor,
+  phraseVariants,
   safeQuestion,
   statusAtEnd,
   statusFor,
@@ -29,6 +31,26 @@ describe('speaking Spanish', () => {
     expect(toolPhrase('mcp__gmail__send', 'es')).toBe('Usando las herramientas de gmail');
     // An unknown locale is English.
     expect(statusFor(event('Stop'), { locale: 'fr' }).say).toBe('Finished its turn');
+  });
+
+  it('keeps a fixed bilingual list of short, distinct variants', () => {
+    for (const locale of ['en', 'es']) {
+      const variants = phraseVariants(locale);
+      for (const [key, value] of Object.entries(variants)) {
+        if (key === 'allow' || key === 'deny') continue;
+        const list = key === 'mcp' ? value('server') : value;
+        expect(list.length, `${locale}.${key}`).toBeGreaterThanOrEqual(3);
+        expect(new Set(list).size, `${locale}.${key} duplicates`).toBe(list.length);
+        expect(
+          list.every((line) => line.length <= 120 && !/[\p{Extended_Pictographic}]/u.test(line)),
+        ).toBe(true);
+      }
+      const first = phrasesFor(locale);
+      for (const [key, value] of Object.entries(variants)) {
+        if (key === 'mcp') expect(typeof first[key]).toBe('function');
+        else if (key !== 'allow' && key !== 'deny') expect(first[key]).toBe(value[0]);
+      }
+    }
   });
 
   it('reads the locale and --read-questions from hook.json or the environment', () => {

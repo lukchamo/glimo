@@ -95,6 +95,8 @@ export function hookEntries(runner, { approve = false, approveSeconds, launcher 
     // the network sooner. Versions before 2.1.335 skip it with a warning.
     Interrupt: [{ hooks: [run({ timeout: 5 })] }],
     StopFailure: [{ hooks: inBackground }],
+    SubagentStart: [{ hooks: inBackground }],
+    SubagentStop: [{ hooks: inBackground }],
     // Claude Code gives session-end hooks 1.5 seconds unless one asks for more.
     SessionEnd: [{ hooks: [run({ timeout: 5 })] }],
   };
