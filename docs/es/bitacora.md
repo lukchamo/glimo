@@ -27,6 +27,13 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 
 Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va en su sección.
 
+- **17 dic** · Rediseño del menú (pedido: lindo, ambicioso, sin tantas tarjetas redondeadas). Dirección
+  "el escenario y la libreta": izquierda azul a sangre con el personaje grande; derecha hoja clara con
+  secciones numeradas y líneas finas, sin cajas. Codex lo hizo en 6 vueltas (unos 320 000 tokens: las
+  primeras rompían la mesa y la libreta). A Stiven le gustó el rumbo; pulido: mesa que crece y
+  se centra, sala que llena su espacio, y en ventanas bajas (menos de 760 px) la sala se oculta y la lista usa ese lugar. Colores: se
+  probaron 8 combinaciones y Stiven eligió negro tinta con blanco (sin azul ni amarillo en el menú). Pasan 101 pruebas. Instalado en la PC de Stiven el
+  2026-12-17 a las 11:37 p. m. (beta 10 local, sin publicar); a Stiven le gustó. Sin commit.
 - **17 dic** · Beta 10: personajes nítidos en el menú y sesiones ya abiertas seguidas en vivo. Commit
   en `prueba-rive`, subido a la copia privada y publicado en `glimo-app` para el amigo de Stiven.
 - **17 dic** · Stiven confirma que Compa ya dice que espera algo en segundo plano. Beta 10 de prueba

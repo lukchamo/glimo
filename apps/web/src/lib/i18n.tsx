@@ -242,7 +242,7 @@ const en = {
     live: (n: number) => (n === 1 ? '1 AI connected' : `${n} AIs connected`),
     liveNone: 'Waiting for your AIs',
     size: 'Size',
-    sizes: ['Small', 'Normal', 'Big', 'Very big'],
+    sizes: ['Small', 'Normal', 'Large', 'Extra large'],
     ais: 'Your AIs',
     aisHint: 'Turn one on and its sessions show up here. It costs no tokens.',
     aiAbout: {
