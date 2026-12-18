@@ -6,6 +6,8 @@ export const SITE = {
   repo: 'lukchamo/glimo',
   repoUrl: 'https://github.com/lukchamo/glimo',
   specUrl: 'https://github.com/lukchamo/glimo/blob/main/docs/spec.md',
+  /** The Windows installer: always the newest release of the public app repository. */
+  downloadUrl: 'https://github.com/pundum/glimo-app/releases/latest',
   skillsUrl: 'https://github.com/lukchamo/glimo/tree/main/skills',
   /** Flip to true once the `glimo` package is on npm: the site then leads with `npx glimo`. */
   cliPublished: false,

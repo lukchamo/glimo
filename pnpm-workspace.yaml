@@ -8,3 +8,10 @@ onlyBuiltDependencies:
   - workerd
   - sharp
   - "@biomejs/biome"
+  - electron
+
+# @peculiar/utils (pulled in by electron-builder) uses tslib without declaring it.
+packageExtensions:
+  "@peculiar/utils":
+    dependencies:
+      tslib: "^2.8.1"

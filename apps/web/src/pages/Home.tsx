@@ -11,6 +11,7 @@ import {
 } from '@glimo/spec';
 import { useEffect, useState } from 'react';
 import catalog from '../../../../skills/catalog.json';
+import { Cast } from '../components/Cast';
 import { Command, CopyButton, Icon, Link } from '../components/ui';
 import { AgentPanel, Vitrina } from '../components/Vitrina';
 import { localePath, useCopy, useLocale } from '../lib/i18n';
@@ -47,6 +48,9 @@ export default function Home() {
               >
                 {copy.hero.open}
               </Link>
+              <a href="#download" className="btn btn--white btn--big">
+                {copy.download.button}
+              </a>
             </div>
             <Command command={CREATE_COMMAND} />
             <p className="hero__note">
@@ -56,6 +60,59 @@ export default function Home() {
           <div className="hero__stage">
             <DemoVitrina />
           </div>
+        </div>
+      </section>
+
+      <section className="section" id="what">
+        <div className="wrap">
+          <div className="section__head">
+            <h2>{copy.about.title}</h2>
+            <p>{copy.about.lead}</p>
+          </div>
+          <ul className="principles">
+            {copy.about.points.map((point) => (
+              <li key={point.title}>
+                <div className="principle">
+                  <h3>{point.title}</h3>
+                  <p>{point.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <Cast />
+
+      <section className="section" id="how">
+        <div className="wrap">
+          <div className="section__head">
+            <h2>{copy.how.title}</h2>
+          </div>
+          <ol className="steps">
+            {copy.how.steps.map((step, index) => (
+              <li key={step.title}>
+                <div className="step">
+                  <span className="step__n" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="final on-dark" id="download">
+        <div className="wrap final__col">
+          <h2>{copy.download.title}</h2>
+          <p>{copy.download.lead}</p>
+          <a href={SITE.downloadUrl} className="btn btn--yellow btn--big">
+            {copy.download.button}
+          </a>
+          <p>{copy.download.note}</p>
         </div>
       </section>
 

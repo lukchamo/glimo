@@ -4,6 +4,7 @@
 //   npx glimo init                         create a vitrina and remember it in .glimo/
 //   npx glimo status sales waiting "Wants to send 12 emails" --action approve:"Approve sending":sensitive
 //   npx glimo wait sales                   wait for the person's decision
+//   npx glimo hooks install                show every Claude Code session as a glim, on its own
 //   npx glimo demo                         bring a sample team to life
 //   npx glimo open                         print the address of your vitrina
 //   npx glimo mcp                          stdio MCP server (for clients without HTTP transport)
@@ -15,11 +16,15 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { run as runHook } from './claude-hook.mjs';
+import { hooks } from './hooks.mjs';
 
 export const VERSION = '0.1.0';
 const DEFAULT_URL = 'https://glimo.dev';
@@ -31,15 +36,30 @@ Usage
   glimo init [--url <base>] [--no-open]     Create a vitrina and save it in .glimo/config.json
   glimo status <agent> <state> [say…]       Show an agent's status
         [--name <display name>] [--reason <asp value>]
-        [--action <id>:<label>[:sensitive]]…
+        [--action <id>:<label>[:sensitive]]… [--tool <name>]…
   glimo wait <agent> [--seconds <0-20>]     Wait for the person's decision (prints JSON)
   glimo remove <agent>                      Take an agent off the vitrina
+  glimo hooks install [--global]            Show every Claude Code session as a glim, on its own
+        [--detail] [--approve] [--name <display name>]
+        [--locale en|es] [--read-questions]
+  glimo hooks status [--global]             Say whether the hooks are installed, and for which vitrina
+  glimo hooks uninstall [--global]          Remove the hooks and their runner, nothing else
   glimo demo                                Bring a sample team to life (Ctrl+C to stop)
   glimo open                                Print the address of your vitrina
   glimo mcp                                 Run a stdio MCP server for this vitrina
+  glimo ask <question…> [--clear]           The question the glim asks when this turn ends
 
 States
   ${STATES.join(', ')}
+
+Claude Code hooks (they report on their own, the model does not have to remember)
+  --global                                  Every project on this machine, not only this one
+  --detail                                  Also send the tool name and a short summary
+  --approve [--approve-seconds <10-600>]    Answer permission prompts from the vitrina
+  --name <display name>                     Name of the glim (or GLIMO_AGENT_NAME)
+  --locale es                               The glim speaks Spanish
+  --read-questions                          When a turn ends with a question, the glim asks it
+                                            (read here; only that line is sent, never code)
 
 Configuration (first match wins)
   GLIMO_URL, GLIMO_VITRINA, GLIMO_KEY       environment variables
@@ -94,12 +114,14 @@ export function buildStatus(agent, state, say, flags = {}) {
     throw new Error(`"${state}" is not a state. Use one of: ${STATES.join(', ')}`);
   }
   const actions = flags.action ? [].concat(flags.action).map(parseAction) : undefined;
+  const tools = flags.tool ? [].concat(flags.tool).map(String) : undefined;
   return {
     agent: { id: agent, name: typeof flags.name === 'string' ? flags.name : agent },
     state,
     ...(say ? { say } : {}),
     ...(typeof flags.reason === 'string' ? { reason: flags.reason } : {}),
     ...(actions ? { actions } : {}),
+    ...(tools ? { tools } : {}),
   };
 }
 
@@ -302,6 +324,62 @@ async function demo(out) {
   }
 }
 
+// ---------- asking (Claude Code) ----------
+
+const ASK_MAX = 120; // the spec's limit for `say`
+/** One line, at most 120 characters. */
+export function cleanAsk(text) {
+  const line = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return line.length > ASK_MAX ? `${line.slice(0, ASK_MAX - 1)}…` : line;
+}
+
+/**
+ * Where the pending question lives: next to the project's vitrina config, or in ~/.glimo
+ * where the desktop app keeps its hooks. Never in the repository: .glimo is ignored.
+ */
+function askFile(cwd = process.cwd()) {
+  const config = findConfig(cwd);
+  if (config) return join(dirname(config), 'ask.json');
+  const home = join(homedir(), '.glimo');
+  return existsSync(home) ? join(home, 'ask.json') : null;
+}
+
+async function ask(positional, flags, out) {
+  const file = askFile();
+  if (!file) throw new Error('No vitrina yet. Run "glimo init" first.');
+  if (flags.clear === true) return rmSync(file, { force: true });
+  const say = cleanAsk(positional.join(' '));
+  if (!say) throw new Error('Usage: glimo ask <question>');
+  writeFileSync(file, `${JSON.stringify({ say, at: new Date().toISOString() })}\n`);
+  out(`When this turn ends, the glim asks: ${say}`);
+}
+
+/**
+ * The hooks of earlier versions ran "glimo hook" (see "glimo hooks install", which replaces
+ * them). They keep working: the event goes to the runner, for this project's vitrina. Like
+ * the runner, it never fails, prints nothing and never stands in Claude Code's way.
+ */
+async function legacyHook(flags) {
+  try {
+    const config = loadConfig();
+    let input = '';
+    for await (const chunk of process.stdin) input += chunk;
+    await runHook(JSON.parse(input || '{}'), {
+      ...config,
+      detail: false,
+      approve: false,
+      approveSeconds: 120,
+      locale: flags.locale === 'es' ? 'es' : 'en',
+      readQuestions: flags['read-questions'] === true,
+    });
+  } catch {
+    // No vitrina, no network, a strange event: Claude goes on.
+  }
+  return 0;
+}
+
 /** stdio ↔ HTTP bridge: lets MCP clients without HTTP transport use the hosted endpoint. */
 async function mcp() {
   const config = loadConfig();
@@ -353,6 +431,8 @@ export async function main(argv = process.argv.slice(2), out = console.log) {
       return wait(rest, flags, out);
     case 'remove':
       return remove(rest, out);
+    case 'hooks':
+      return hooks(rest, flags, out, { loadConfig, findConfig, defaultUrl: DEFAULT_URL });
     case 'demo':
       return demo(out);
     case 'open': {
@@ -364,6 +444,17 @@ export async function main(argv = process.argv.slice(2), out = console.log) {
     }
     case 'mcp':
       return mcp();
+    case 'hook':
+      return legacyHook(flags);
+    case 'connect': {
+      // Kept for those who learned it: "glimo hooks install" does it now, and better.
+      if (rest[0] !== 'claude') throw new Error('Usage: glimo connect claude [--remove]');
+      const action = flags.remove === true ? 'uninstall' : 'install';
+      const { remove: _, ...options } = flags;
+      return hooks([action], options, out, { loadConfig, findConfig, defaultUrl: DEFAULT_URL });
+    }
+    case 'ask':
+      return ask(rest, flags, out);
     default:
       throw new Error(`Unknown command "${command}". Run "glimo --help".`);
   }

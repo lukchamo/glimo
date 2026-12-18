@@ -16,6 +16,7 @@
   "dependencies": {
     "@glimo/glim": "workspace:*",
     "@glimo/spec": "workspace:*",
+    "@rive-app/canvas-lite": "2.59.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
