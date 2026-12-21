@@ -45,6 +45,7 @@ import {
   type Place,
   setConnected,
 } from './claude.js';
+import { energySteps, outOfUsage } from './codex-energy.js';
 import { CODEX_OPEN_ID, isCodexOpen, standIn } from './codex-open.js';
 import {
   AIS,
@@ -808,7 +809,13 @@ const CODEX_LOOK_MS = 5000;
 /** While Codex is open, how often to check that it still is: closing it may leave no trace. */
 const CODEX_STILL_MS = 60_000;
 
-/** Shows Codex as ready while it is open with no session yet, and takes it away after. */
+/** Codex's glims the app tired because its usage ran out, with the time it resets. */
+const spent = new Map<string, number>();
+
+/**
+ * Shows Codex as ready while it is open with no session yet, and takes it away after. Out of
+ * usage, its glims get tired until there is some again. True while there is something to watch.
+ */
 async function lookAtCodex(): Promise<boolean> {
   const own = ownVitrina;
   if (!own) return false;
@@ -817,30 +824,50 @@ async function lookAtCodex(): Promise<boolean> {
   try {
     const open = codexConnected() && (await isCodexOpen());
     const snapshot = (await (await fetch(base)).json()) as { agents?: LocalStatus[] };
+    const glims = (snapshot.agents ?? []).filter(({ agent }) => agent.id.startsWith('cx-'));
     const step = standIn(
       open,
-      (snapshot.agents ?? []).map((status) => status.agent.id),
+      glims.map((status) => status.agent.id),
     );
+    const post = (status: Record<string, unknown>) =>
+      fetch(`${base}/status`, { method: 'POST', headers, body: JSON.stringify(status) });
+    const runner = async () => {
+      const module = (await import(
+        pathToFileURL(join(hookDir(), 'claude-hook.mjs')).href
+      )) as Runner;
+      const { locale } = module.loadSettings(glimoDir(), {});
+      return { locale, ready: module.phraseVariants(locale).start };
+    };
     if (step === 'hide') {
       await fetch(`${base}/agents/${CODEX_OPEN_ID}`, { method: 'DELETE', headers });
     } else if (step === 'show') {
-      const runner = (await import(
-        pathToFileURL(join(hookDir(), 'claude-hook.mjs')).href
-      )) as Runner;
-      const variants = runner.phraseVariants(runner.loadSettings(glimoDir(), {}).locale);
+      const { ready } = await runner();
       const agent = { id: CODEX_OPEN_ID, name: AI_NAME.codex };
-      await fetch(`${base}/status`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          agent,
-          state: 'idle',
-          reason: 'idle',
-          say: pickPhrase(variants.start, CODEX_OPEN_ID),
-        }),
-      });
+      const say = pickPhrase(ready, CODEX_OPEN_ID);
+      await post({ agent, state: 'idle', reason: 'idle', say });
+      glims.push({ spec: 'glimo/0.1', agent, state: 'idle', updatedAt: new Date().toISOString() });
     }
-    return open;
+    const here = glims.filter(({ agent }) => step !== 'hide' || agent.id !== CODEX_OPEN_ID);
+    for (const id of spent.keys()) {
+      if (!here.some(({ agent }) => agent.id === id)) spent.delete(id);
+    }
+    if (here.length === 0) return open;
+    const usage = await readUsage(join(codexDir(), 'sessions')).catch(() => null);
+    const { tire, wake } = energySteps(usage, here, spent);
+    for (const { agent } of here) {
+      if (usage && tire.includes(agent.id)) {
+        const { locale } = await runner();
+        const say = outOfUsage(usage.resetsAt, locale);
+        await post({ agent, state: 'tired', reason: 'rate-limited', say });
+        spent.set(agent.id, usage.resetsAt);
+      } else if (wake.includes(agent.id)) {
+        const { ready } = await runner();
+        await post({ agent, state: 'idle', reason: 'idle', say: pickPhrase(ready, agent.id) });
+        spent.delete(agent.id);
+      }
+    }
+    // Also when it closed right as it ran out: its last glim may still look busy.
+    return open || spent.size > 0 || (usage?.used ?? 0) >= 100;
   } catch {
     // Codex shows up anyway at its next hook.
     return false;

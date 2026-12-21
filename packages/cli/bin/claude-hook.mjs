@@ -521,7 +521,7 @@ export async function statusAtEnd(input, settings, options = {}) {
 
 /** Commands that stay up until someone stops them: nobody waits for a server to finish. */
 const STAYS_UP =
-  /(?:^|[\s:]|--)(?:dev|serve|server|start|watch|preview)(?![\w/-])|\btail\s+(?:-f|--follow)\b/i;
+  /(?:^|[\s:]|--)(?:dev|serve|server|start|watch|preview)(?![\w/-])|\btail\s+(?:-f|--follow)\b|\bhttp\.server\b|\bcreateServer\(/i;
 
 /**
  * Whether Claude Code closes the turn with work still running that will wake it up. The

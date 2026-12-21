@@ -190,7 +190,8 @@ export function FloatStage({
         } catch {
           /* blocked storage: still warn this run */
         }
-        if (shouldWarnUsage(valid, storage)) setUsageWarning(valid);
+        // At 100% the app makes it tired, and that already says it.
+        if (valid.used < 100 && shouldWarnUsage(valid, storage)) setUsageWarning(valid);
       },
       () => {
         if (current) setUsage(null);

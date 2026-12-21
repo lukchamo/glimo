@@ -4,7 +4,7 @@ Dónde vamos, qué falta y las ideas que van saliendo. Se actualiza con cada cam
 decisión, en el momento, para no perder nunca el hilo. Qué es Glimo y por qué existe está en el
 [PRD](PRD.md); esta bitácora cuenta el avance.
 
-Última actualización: 16 de diciembre de 2026.
+Última actualización: 21 de diciembre de 2026.
 
 ## En una frase
 
@@ -27,7 +27,18 @@ pantalla y te avisa cuando la IA trabaja, piensa, te espera o termina, sin gasta
 
 Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va en su sección.
 
-- **18 dic** · Luis dio el visto bueno: todo el trabajo (Rive, animaciones, app de escritorio, subagentes, frases, bitácora) va a su repo en un pull request desde una copia pública en la cuenta de Stiven (`pundum/glimo-luis`), porque solo tenemos permiso de lectura en su repo. Antes se arreglaron 2 tablas mal alineadas que harían fallar el lint.
+- **21 dic** · Guardado en dos commits en `prueba-rive`, solo en la PC: personajes con articulaciones y avisos (Codex sin energía, "sigue algo en marcha"). Sin subir; el PR de Luis no cambia hasta que Stiven lo pida.
+- **21 dic** · "Sin energía" parecía despierto: los ojos se cerraban solo a la mitad. Corregido en Rive en los cinco personajes: ojos cerrados y, cada 4 segundos, un intento corto de abrirlos que no logra. Se distingue de "durmiendo" por la batería. Instalado y aprobado por Stiven. Regla de Stiven: lo que tenga que ver con cómo se ve o se mueve un personaje se hace en Rive.
+- **21 dic** · Instalada en la PC de Stiven la prueba (sigue llamándose beta.11) con los cinco personajes nuevos, Codex sin energía y el arreglo de "sigue algo en marcha". Comprobado con la app real: Codex pasó a sin energía y dice "Me quedé sin uso. Vuelvo el 14 de enero". Stiven aprueba Estrella, Glim y Persona: los cinco personajes quedan aprobados.
+- **21 dic** · El personaje de Claude decía "Sigue algo en marcha, espero a que acabe" aunque ya había terminado, y eso tapaba su pregunta. No era por Codex: Claude dejó encendida una página de prueba y Glimo la contó como trabajo pendiente. Página apagada; ahora Glimo reconoce también esas páginas (`claude-hook.mjs`).
+- **21 dic** · Error que vio Stiven: Codex se quedó sin cupo y el Faro siguió despierto y callado. Causa: Codex anota 100% usado en sus archivos y Glimo lo lee, pero solo para la batería; nada cambia el estado a "Sin energía", y el aviso de uso sale una sola vez por periodo (desde el 90%). Arreglado (lo hizo Claude con permiso de Stiven, porque Codex no puede): al 100% la app pone sin energía a los personajes de Codex, dice qué día vuelve y los despierta al renovarse o si hay más uso. No interrumpe un turno que sigue ni tapa una pregunta. Cero tokens (`apps/desktop/src/codex-energy.ts`).
+- **21 dic** · Estrella, Glim y Persona ya tienen articulaciones, como el Faro: Estrella enérgica y con las piernas sueltas, Glim flota y su sombra se queda en el piso, Persona con mangas que doblan y zapatos quietos. La mano se coloca por punto exacto (`handAt`) y el programa calcula hombro y codo. Codex empezó y se quedó sin cupo (vuelve el 14 ene 2027, 8:38 p. m.); con permiso de Stiven, como excepción para estos tres, los terminó Claude. Ya están en la web local; el Faro no cambió. Falta que Stiven los apruebe, el instalador y el commit.
+- **21 dic** · El Faro (el que usa Codex en la pantalla de Stiven) estrena brazos y piernas con huesos, como Compa: codo suave en los 8 estados, las tareas y las reacciones, rodillas al saltar, sin la tirita crema entre las piernas ni las muescas rojas al cerrar los ojos. Codex lo programó; Claude corrigió un fallo que dejaba los codos congelados, los brazos al festejar y el teléfono. Estrella, Glim y Persona salen idénticos. Stiven lo aprobó al verlo moverse; Codex sigue con los otros tres. Sin el brillo de la lámpara. Sin commit.
+- **21 dic** · Recraft no se paga todavía: se decide cuando Glimo esté más avanzado o pase al grupo de developer. Hasta entonces los 5 dibujos actuales siguen siendo de prueba (uso personal). Lo siguiente en Rive: dar a Estrella, Faro, Glim y Persona los movimientos suaves que ya tiene Compa.
+- **21 dic** · Stiven compró Rive Cadet. Los 5 personajes rehechos y publicados sin la pantalla de Rive (Faro y Glim ya sin las sombras viejas; archivos cerca de un tercio más ligeros; 5 de 500 publicaciones del mes). Comparados con los viejos: iguales en los 8 estados y las 5 tareas, y las 8 reacciones se mueven. De paso, en el navegador el personaje pasa de tardar 2,3 s en verse a 0,1 s: era la pantalla de Rive, muy probable causa del lienzo negro al arrancar; falta confirmarlo en la app instalada. Pasan 108 pruebas. Sin commit.
+- **20 dic** · Plan para mañana (21 dic): (1) comprar Rive Cadet y rehacer los 5 personajes sin la pantalla de Rive (Faro y Glim sin sombras viejas); redibujar las partes de Compa que salieron de Recraft gratis. (2) Sin animador todavía: las reacciones de los 5 personajes y el café los hacemos nosotros, para no atrasarnos. (4) Mejoras: que los personajes se miren al colaborar, un "!" más tranquilo tras mucha espera y el lienzo negro de Rive al arrancar.
+- **18 dic** · Instalador de Mac: lo arma Luis en su Mac. El código ya contempla Mac (solo esconder personajes en pantalla completa es de Windows y en Mac no hace nada), pero apps/desktop/package.json solo tiene el instalador de Windows: Luis agrega la parte de Mac. Decisión de Stiven: no lo hacemos nosotros.
+- **18 dic** · Luis dio el visto bueno: todo el trabajo (Rive, animaciones, app de escritorio, subagentes, frases, bitácora) va a su repo en un pull request desde una copia pública en la cuenta de Stiven (`pundum/glimo-luis`), porque solo tenemos permiso de lectura en su repo. Antes se arreglaron 2 tablas mal alineadas que harían fallar el lint. Abierto como lukchamo/glimo#12 (33 commits, rama feat/rive-desktop); las pruebas automáticas esperan a que Luis las apruebe, por ser la primera vez desde una copia.
 - **18 dic** · Commit de todo lo del día (taller, subagentes, movimientos y poses del menú, frases variadas). Antes, revisión de código: 2 arreglos (la frase variada se repetía igual en cada turno; al cambiar de IA el menú repetía la entrada). Revisión de simplificación: arreglos pequeños hechos por Claude; quedan para Codex, si se quiere, ordenar cómo se eligen las frases en el aviso, que la entrada y las llegadas del menú no dependan de temporizadores y unificar las reglas de movimiento reducido del CSS.
 - **18 dic** · Las frases ya no son siempre las mismas: cada cosa que dice el personaje (avisos de Claude Code y Codex, y el globito del flotante) tiene 3 formas con el mismo sentido; se elige al cambiar de estado y se mantiene mientras dure, así no hay más avisos a la vitrina. Las preguntas de Claude Code no se tocan (son su texto real). Codex en 1 vuelta; Claude reescribió las frases que sonaban a robot. Pasan 95 + 72 + 108 pruebas. Regla nueva en CLAUDE.local.md: hablarle a Stiven solo en español. Al armar el instalador salieron 2 errores de tipos que dejó Codex (las pruebas no los ven); los corrigió Claude y desde ahora se corre pnpm typecheck antes de cada instalador. Instalado el 18 dic a las 6:00 p. m. (también las poses y la entrada del menú, desde las 4:36 p. m.). Sin commit.
 - **18 dic** · Stiven no notaba los movimientos del menú y veía a los personajes de la mesa hacer todos lo mismo. Revisado dentro de la ventana real (Glimo abierto con puerto de depuración desde su terminal): sí estaban vivos, pero el reposo iba en coro y la entrada era muy tenue y en parte ocurría antes de verse la ventana. Codex: cada personaje con su propia pose (inclinación fija; el del frente derecho) y sus pasatiempos (estirarse, mirar, bostezar) en momentos distintos, nunca dos a la vez; entrada más visible (la mesa, los personajes uno tras otro, las secciones 01-03) que espera a que la ventana se vea y se repite al volver a abrirla; puntito en vivo y de estado más visibles. Pasan 107 pruebas; visto en el navegador normal y reducido. Sin commit.
@@ -124,7 +135,7 @@ Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va
 - **16 dic** · Codex conectado, un personaje por IA y dormir arreglado (`2a23128`, PR 5 en `dev`).
 - **14 dic** · El globito muestra la pregunta entera; el personaje se sacude al desatascarse
   (`aa992b8`, PR 4). Aviso de turno interrumpido.
-- **13 dic** · Un animador externo empieza con las reacciones de los cinco personajes en Rive.
+- **13 dic** · Se pensó en un animador externo para las reacciones de los cinco personajes en Rive (el 20 dic todavía no hay ninguno).
 - **11 dic** · Cinco personajes en Rive, gestos de trabajo y descanso, reconexión sola (PR 2 y 3).
   Instalador beta 6 para amigos.
 - **10 dic** · Batería vacía al quedarse sin uso. Stiven descarta leerla de la terminal.
@@ -151,7 +162,7 @@ Lo más nuevo arriba. Una línea por cambio, decisión o descarte; el detalle va
 - **Cambiar de personaje** ya no muestra un cuadro blanco: se cambia sin recargar.
 
 - **Codex** (desde el 15 de diciembre): se conecta solo, sin gastar tokens. Cada IA tiene su
-  personaje en pantalla (hoy Claude es Compa y Codex la Estrella) y cada uno se puede ocultar.
+  personaje en pantalla (hoy Claude es Compa y Codex el Faro) y cada uno se puede ocultar.
 - **Turno interrumpido** (14 de diciembre): si detienes a la IA a la mitad, el personaje pasa
   a reposo y lo dice, en vez de quedarse trabajando.
 - **Compa rehecho** (16 de diciembre): brazos y piernas con huesos, boca que cambia y ojos
@@ -190,16 +201,18 @@ para mostrárselo a Luis. Si dice que no, se vuelve a `todo-junto`.
 
 ## Lo que falta
 
-- [ ] Mostrarle la prueba de Rive a Luis y decidir: seguir con Rive o volver a `todo-junto`.
-- [ ] Si sigue Rive: pagar los planes, rehacer el dibujo final con derechos de uso y
+- [ ] Que Luis revise el PR lukchamo/glimo#12 (Rive, app de escritorio, todo) y decida si sigue Rive.
+- [ ] Si sigue Rive (Cadet ya pagado el 21 dic): rehacer el dibujo final con derechos de uso y
       pulir la sombra del cuello de Compa.
 - [ ] Unir a `dev` el Compa rehecho (subido a `prueba-rive` el 16 de diciembre, sin PR).
-- [ ] Antes de vender Glimo: la cabeza, los ojos, el cuerpo y la barriga de Compa siguen
-      siendo formas de Recraft (plan gratis, sin uso comercial). Redibujarlos o revisar la
-      licencia.
-- [ ] Cuando Stiven compre Rive Cadet: rehacer los cinco `.riv` (Faro y Glim sin las sombras viejas, todos sin la pantalla de Rive) y abrir el PR de `prueba-rive` a `dev`.
-- [ ] Animar el café en los personajes de Rive (encargo posible para el animador).
-- [ ] Unir las reacciones del animador cuando entregue.
+- [ ] Antes de vender Glimo: los dibujos de los CINCO personajes (no solo Compa) salieron de
+      Recraft con el plan gratis. Sus reglas (leídas el 21 dic): esos dibujos y sus modificaciones
+      son de Recraft, solo para uso personal; lo creado con plan pagado sí es nuestro. Ya están en
+      el PR público #12 y en el instalador público: decirle a Luis antes de que acepte. Salida:
+      dibujos nuevos (a mano o con Recraft pagado), no calcar estos; o preguntarle a Recraft.
+- [ ] Confirmar en la app instalada que los personajes nuevos ya no arrancan en negro, y sumarlos al PR lukchamo/glimo#12.
+- [ ] Animar el café en los personajes de Rive (lo hacemos nosotros, plan del 21 dic).
+- [ ] Reacciones de los 5 personajes en Rive: no hay animador todavía, las hacemos nosotros (plan del 21 dic).
 - [ ] Campo `task` en la Glimo Spec (necesita RFC y visto bueno de Luis).
 - [ ] Que los personajes se miren al colaborar (`talkingTo`) y gestos por `world.activity`.
 - [ ] Conectar más IA, además de Claude Code y Codex.
@@ -209,8 +222,7 @@ para mostrárselo a Luis. Si dice que no, se vuelve a `todo-junto`.
       batería de "sin uso".
 - [ ] Las pruebas de navegador (`pnpm e2e`) no corren: falta descargar el navegador de
       Playwright (pedir permiso).
-- [ ] Electron y Rive son dependencias nuevas: necesitan un issue aceptado antes de subir
-      al repo de Luis.
+- [ ] Electron y Rive son dependencias nuevas: van declaradas en el PR #12; Luis decide si las acepta.
 
 ## La batería de uso
 

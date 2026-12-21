@@ -117,6 +117,11 @@ describe('closing a turn with work in the background', () => {
     expect(stop(running({ status: 'completed', command: 'build' })).state).toBe('done');
     expect(stop(running({ command: 'pnpm dev' })).state).toBe('done');
     expect(stop(running({ command: 'tail -f app.log' })).state).toBe('done');
+    // A page served by hand, from a script with no telling name.
+    expect(stop(running({ command: 'python -m http.server 8000' })).state).toBe('done');
+    expect(
+      stop(running({ command: 'node -e "require(\'http\').createServer(f).listen(1)"' })).state,
+    ).toBe('done');
     // A path is not a server.
     expect(stop(running({ command: 'codex exec - 2>/dev/null' })).state).toBe('working');
     expect(stop(running({ command: 'pnpm build | tail -5' })).state).toBe('working');
