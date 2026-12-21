@@ -3,7 +3,15 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildStatus, loadConfig, main, parseAction, parseArgs, VERSION } from '../bin/glimo.mjs';
+import {
+  buildStatus,
+  cleanAsk,
+  loadConfig,
+  main,
+  parseAction,
+  parseArgs,
+  VERSION,
+} from '../bin/glimo.mjs';
 
 describe('arguments', () => {
   it('splits positionals and flags, repeated flags become lists', () => {
@@ -172,5 +180,12 @@ describe('against a server', () => {
     await main([], (line) => lines.push(line));
     expect(lines[0]).toBe(VERSION);
     expect(lines[1]).toContain('glimo init');
+  });
+});
+
+describe('glimo ask', () => {
+  it('keeps the question to one short line', () => {
+    expect(cleanAsk('  ¿Hago\n el   commit? ')).toBe('¿Hago el commit?');
+    expect(cleanAsk('a'.repeat(300))).toHaveLength(120);
   });
 });

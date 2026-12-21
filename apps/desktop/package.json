@@ -1,0 +1,59 @@
+{
+  "name": "@glimo/desktop",
+  "version": "0.1.0-beta.11",
+  "private": true,
+  "description": "Glimo on your desktop: your agent's glim, standing on the screen while you work.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/bundle.mjs && tsc -p tsconfig.build.json",
+    "start": "node scripts/bundle.mjs && tsc -p tsconfig.build.json && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dist": "pnpm --filter @glimo/web build && node scripts/bundle.mjs --site && tsc -p tsconfig.build.json && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.0"
+  },
+  "build": {
+    "appId": "dev.glimo.desktop",
+    "productName": "Glimo",
+    "copyright": "Glimo contributors",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Glimo",
+      "artifactName": "Glimo-Setup-${version}.${ext}"
+    },
+    "extraResources": [
+      {
+        "from": "web",
+        "to": "web"
+      },
+      {
+        "from": "hook",
+        "to": "hook"
+      }
+    ]
+  }
+}

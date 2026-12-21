@@ -14,3 +14,7 @@ playwright-report/
 .DS_Store
 *.log
 .glimo/
+apps/desktop/release/
+apps/desktop/web/
+apps/desktop/hook/
+.claude/settings.local.json

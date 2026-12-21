@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { parseGlimoStatus, STATES } from '@glimo/spec';
 import { describe, expect, it } from 'vitest';
 import catalog from '../../../skills/catalog.json';
@@ -111,6 +112,65 @@ describe('demo data', () => {
         if (['approve', 'renew-access'].includes(action.id)) expect(action.sensitive).toBe(true);
       }
     }
+  });
+});
+
+describe('web app manifests', () => {
+  const read = (name: string) =>
+    JSON.parse(readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+
+  it('a vitrina added to the Home Screen opens on itself, the site on its home page', () => {
+    const { start_url: siteStart, ...site } = read('site.webmanifest');
+    const { scope, ...vitrina } = read('vitrina.webmanifest');
+    expect(siteStart).toBe('/');
+    // No start_url: the page it was added from. The whole site stays inside the app.
+    expect(vitrina).not.toHaveProperty('start_url');
+    expect(scope).toBe('/');
+    expect(vitrina).toEqual(site);
+    // Installed like an app: on iOS that is what makes notifications available.
+    expect(vitrina.display).toBe('standalone');
+  });
+});
+
+describe('desk motion accessibility', () => {
+  const css = readFileSync(new URL('../src/styles/site.css', import.meta.url), 'utf8');
+  const reducedStart = css.indexOf(
+    '@media (prefers-reduced-motion: reduce) {',
+    css.indexOf('.desk__notebook--intro'),
+  );
+  const reducedEnd = css.indexOf('\n}', reducedStart) + 2;
+  const reducedRules = css.slice(reducedStart, reducedEnd);
+  const motionOffRules = css
+    .slice(css.indexOf(':root[data-glim-motion="off"] .desk__notebook--intro'))
+    .replaceAll(':root[data-glim-motion="off"] ', '');
+
+  it('turns every new movement off for reduced motion and motion-off mode', () => {
+    const selectors = [
+      '.desk__hero .turntable[data-entering]',
+      '.desk__hero .turntable__pose[data-entering]',
+      '.turntable__pose',
+      '.desk__hero[data-entering] .desk__hero-title',
+      '.desk__hero[data-entering] .desk__hero-hint',
+      '.desk__hero[data-entering] .turntable__caption',
+      '.desk__notebook[data-entering] > .desk__head',
+      '.desk__notebook[data-entering] .desk__section-head',
+      '.desk__agent[data-arrival]',
+      '.desk__agent[data-state-changed] .desk__state-dot',
+      '.desk__live[data-on] .desk__live-dot',
+      '.room__seat[data-arrival]',
+      '.turntable__name-word',
+      '.turntable__about',
+    ];
+    for (const selector of selectors) {
+      expect(reducedRules).toContain(selector);
+      expect(motionOffRules).toContain(selector);
+    }
+    expect(motionOffRules).toContain('.room[data-motion-off] .room__seat[data-arrival]');
+    expect(reducedRules).toContain('animation: none;');
+    expect(motionOffRules).toContain('animation: none;');
   });
 });
 

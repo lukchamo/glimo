@@ -12,6 +12,14 @@ import NotFound from './pages/NotFound';
 const loadPlayground = () => import('./pages/Playground');
 const Playground = lazy(loadPlayground);
 const VitrinaPage = lazy(() => import('./pages/VitrinaPage'));
+// Only the glim, for the desktop app. Chosen on the client: the prerendered shell is the same.
+const FloatPage = lazy(() => import('./pages/FloatPage'));
+const wantsFloat = () =>
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('float');
+// The desktop app's own window: character, connected AIs and the room.
+const DeskPage = lazy(() => import('./pages/DeskPage'));
+const wantsDesk = () =>
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('app');
 
 export type RouteKind = 'home' | 'playground' | 'vitrina' | 'notfound';
 export interface Route {
@@ -123,7 +131,13 @@ export function App({ initialPath }: { initialPath: string }) {
     <LocaleContext value={locale}>
       {route.kind === 'vitrina' ? (
         <Suspense fallback={<Loading label={loading} />}>
-          <VitrinaPage path={route.path} />
+          {wantsFloat() ? (
+            <FloatPage path={route.path} />
+          ) : wantsDesk() ? (
+            <DeskPage path={route.path} />
+          ) : (
+            <VitrinaPage path={route.path} />
+          )}
         </Suspense>
       ) : (
         <>
