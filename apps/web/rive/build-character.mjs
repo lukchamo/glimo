@@ -47,6 +47,7 @@ const shapes = (names) => names.flatMap((name) => groups[name] ?? []);
 const BODY = C.body.pivot;
 const HEAD = [C.head.pivot[0] - BODY[0], C.head.pivot[1] - BODY[1]];
 const RIG = C.rig;
+const HAS_BONE_LEGS = Boolean(C.limb?.bones && C.limb.boneLegs !== false);
 // The eyes squint, widen and look from their own middle.
 const EYES = [0, 1].map(
   (k) => groups[C.eyes].reduce((sum, s) => sum + (k ? s.y : s.x), 0) / groups[C.eyes].length,
@@ -183,11 +184,17 @@ const onRig = ([x, y], dy = 0) => [
 const between = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 // A prop the hand holds: it lives in the arm, so it goes wherever the hand goes. Upright at the
 // pose given; it tilts a little as the arm moves, the way a held thing does.
+const SOLVED_PROPS = { '0:56': 'call', '0:58': 'write' };
 const held = (side, v, id, name, body) => {
   const { pivot, hand } = C[side];
-  return `<Node x="${hand[0] - pivot[0]}" y="${hand[1] - pivot[1]}" rotation="${(-(turnOf(side, v) * Math.PI) / 180).toFixed(4)}" scaleX="${(1 / content[2]).toFixed(4)}" scaleY="${(1 / content[3]).toFixed(4)}" opacity="0" name="${name}" id="${id}">${body}</Node>`;
+  const rotation =
+    SOLVED_PROPS[id] && C.handAt?.[SOLVED_PROPS[id]] ? 0 : -(turnOf(side, v) * Math.PI) / 180;
+  return `<Node x="${hand[0] - pivot[0]}" y="${hand[1] - pivot[1]}" rotation="${rotation.toFixed(4)}" scaleX="${(1 / content[2]).toFixed(4)}" scaleY="${(1 / content[3]).toFixed(4)}" opacity="0" name="${name}" id="${id}">${body}</Node>`;
 };
-const PENCIL = `<Node rotation="0.6" name="pencil" id="0:51">${rect(0, 0, 11, 58, 3, fill('FFFFD43B'))}${rect(0, 33, 11, 9, 2, fill('FFF4A6A6'))}${line(
+const pencilPaint = (color) =>
+  fill(color) +
+  (C.limb?.pencilOutline ? stroke(C.limb.pencilOutline.color, C.limb.pencilOutline.width) : '');
+const PENCIL_DRAWN = `<Node rotation="0.6" name="pencil" id="0:51">${rect(0, 0, 11, 58, 3, pencilPaint('FFFFD43B'))}${rect(0, 33, 11, 9, 2, pencilPaint('FFF4A6A6'))}${line(
   [
     [-5, -29],
     [0, -40],
@@ -195,6 +202,11 @@ const PENCIL = `<Node rotation="0.6" name="pencil" id="0:51">${rect(0, 0, 11, 58
   ],
   fill('FF15173A'),
 )}</Node>`;
+// Where the writing hand comes from the paper's other side, its pencil leans the other way.
+const PENCIL = C.limb?.pencilFlip
+  ? `<Node scaleX="-1" name="flip">${PENCIL_DRAWN}</Node>`
+  : PENCIL_DRAWN;
+const [PHONE_WIDTH, PHONE_HEIGHT, PHONE_SCREEN_WIDTH, PHONE_SCREEN_HEIGHT] = [36, 66, 26, 44];
 const HELD = {
   armLeft: [],
   armRight: [
@@ -211,9 +223,209 @@ const HELD = {
       POSE.call,
       '0:56',
       'Call',
-      `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, 36, 66, 9, fill(NAVY))}${rect(0, 0, 26, 44, 4, fill('FF2A2E6B'))}</Node>${D.markup.waves}`,
+      `<Node rotation="0.32" name="phone" id="0:57">${rect(0, 0, PHONE_WIDTH, PHONE_HEIGHT, 9, fill(NAVY) + (C.limb?.phoneOutline ? stroke(C.limb.phoneOutline.color, C.limb.phoneOutline.width) : ''))}${rect(0, 0, PHONE_SCREEN_WIDTH, PHONE_SCREEN_HEIGHT, 4, fill('FF2A2E6B'))}</Node>${D.markup.waves}`,
     ),
   ],
+};
+const BONE_IDS = {
+  armLeft: { upper: '0:300', lower: '0:301', hand: '0:302' },
+  armRight: { upper: '0:303', lower: '0:304', hand: '0:305' },
+  legLeft: { upper: '0:310', lower: '0:311' },
+  legRight: { upper: '0:312', lower: '0:313' },
+};
+const boneAngle = (side) => {
+  const { pivot, hand } = C[side];
+  return Math.atan2(-(hand[0] - pivot[0]), hand[1] - pivot[1]);
+};
+const boneAxisAngle = (side) => boneAngle(side) + Math.PI / 2;
+// The sleeve's centre line, from the shoulder to the middle of its round end.
+const sleeveLength = (side) => {
+  const { pivot, hand } = C[side];
+  const total = Math.hypot(hand[0] - pivot[0], hand[1] - pivot[1]);
+  return C.limb.sleeve ? total * C.limb.sleeve - C.limb.width / 2 : total - C.limb.width / 2;
+};
+// Convert an artboard hand target to the two rotations used by this arm rig. Targets
+// are authored in the 500x500 artboard; undo Content's translation and scale first.
+const solveHandAt = (side, target, bend = 1) => {
+  const { pivot, hand } = C[side];
+  const targetDrawing = [
+    ((target[0] - RIG[0]) / C.k - (content[0] - RIG[0])) / content[2],
+    ((target[1] - RIG[1]) / C.k - (content[1] - RIG[1])) / content[3],
+  ];
+  const dx = targetDrawing[0] - pivot[0];
+  const dy = targetDrawing[1] - pivot[1];
+  const reach = Math.hypot(dx, dy);
+  const total = Math.hypot(hand[0] - pivot[0], hand[1] - pivot[1]);
+  const upper = sleeveLength(side) / 2;
+  const lower = total - upper;
+  const distance = Math.max(
+    Math.abs(upper - lower) + 0.001,
+    Math.min(reach, upper + lower - 0.001),
+  );
+  const base = Math.atan2(dy, dx);
+  const shoulderBend =
+    Math.acos(
+      Math.max(
+        -1,
+        Math.min(1, (upper * upper + distance * distance - lower * lower) / (2 * upper * distance)),
+      ),
+    ) * bend;
+  const elbowBend = Math.acos(
+    Math.max(
+      -1,
+      Math.min(1, (upper * upper + lower * lower - distance * distance) / (2 * upper * lower)),
+    ),
+  );
+  const elbow = bend * (elbowBend - Math.PI);
+  // The turn of the arm group (0:37), the short way round from hanging.
+  const turn = base + shoulderBend - boneAxisAngle(side);
+  const shoulder = Math.atan2(Math.sin(turn), Math.cos(turn));
+  return { shoulder, elbow };
+};
+// The elbow stays low: inwards for a hand at the face or the paper, outwards for the phone.
+const HAND_BEND = { think: -1, yawn: -1, write: -1, call: 1 };
+const HAND_POSES = Object.fromEntries(
+  Object.entries(C.handAt ?? {}).map(([pose, target]) => [
+    pose,
+    solveHandAt('armRight', target, HAND_BEND[pose]),
+  ]),
+);
+const SOLVED = new Map();
+// Put the right hand at its point (C.handAt); `wave` is the small loop of the elbow around it.
+const setTargetPose = (tracks, target, wave) => {
+  const pose = HAND_POSES[target];
+  if (!pose) return;
+  tracks['0:37 rotation'] = [[0, +pose.shoulder.toFixed(4)]];
+  tracks['0:37 scaleY'] = [[0, 1]];
+  tracks['0:304 rotation'] = wave.map(([f, v]) => [f, +(pose.elbow + v).toFixed(4)]);
+  SOLVED.set(tracks, pose);
+};
+const skinnedPath = (
+  id,
+  length,
+  name,
+  color,
+  thickness,
+  pathAngle,
+  offsetX = 0,
+  offsetY = 0,
+  from = 0,
+  to = 1,
+) => {
+  const mid = length / 2;
+  const count = C.limb.smooth ? 14 : 4;
+  // A smooth limb bends over its middle half; the others at one point.
+  const weightAt = (t) => {
+    const lower = C.limb.smooth
+      ? Math.round(Math.max(0, Math.min(1, (t - 0.25) / 0.5)) * 255)
+      : t < 0.5
+        ? 0
+        : t > 0.5
+          ? 255
+          : 127;
+    if (lower === 0) return '<Weight/>';
+    if (lower === 255) return '<Weight indices="2"/>';
+    return `<Weight values="${255 - lower + lower * 256}" indices="513"/>`;
+  };
+  const vertices = Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count)
+    .map((t) => {
+      const x = offsetX - Math.sin(pathAngle) * length * t;
+      const y = offsetY + Math.cos(pathAngle) * length * t;
+      return `<StraightVertex x="${x.toFixed(3)}" y="${y.toFixed(3)}">${weightAt(t)}</StraightVertex>`;
+    })
+    .join('');
+  const mat = (a) =>
+    `xx="${Math.cos(a).toFixed(5)}" xy="${Math.sin(a).toFixed(5)}" yx="${(-Math.sin(a)).toFixed(5)}" yy="${Math.cos(a).toFixed(5)}"`;
+  return `<Shape name="${name}"><PointsPath name="Path">${vertices}<Skin name="Skin"><Tendon boneId="${id.upper}" ${mat(id.angle)} name="Upper"/><Tendon boneId="${id.lower}" ${mat(id.angle)} tx="${(Math.cos(id.angle) * mid).toFixed(3)}" ty="${(Math.sin(id.angle) * mid).toFixed(3)}" name="Lower"/></Skin></PointsPath><Stroke thickness="${thickness}" cap="round" join="round" name="Stroke"><SolidColor colorValue="${color}" name="Color"/></Stroke></Shape>`;
+};
+const skinnedLimb = (id, length, width, color, shade, pathAngle = 0) =>
+  skinnedPath(id, length, 'limb', color, width, pathAngle) +
+  skinnedPath(id, length, 'limb shade', shade, width, pathAngle, width * 0.16, width * 0.08);
+const boneLegs = () => {
+  const settings = C.limb.boneLegs ?? {
+    legLeft: { x: -320, angle: -0.01 },
+    legRight: { x: 180, angle: 0.01 },
+    y: 58,
+    width: 282,
+    length: 439,
+  };
+  const one = (side, { x, angle }) => {
+    const ids = BONE_IDS[side];
+    const { width, length } = settings;
+    const half = length / 2;
+    const a = angle + Math.PI / 2;
+    return `<Node x="${x}" y="${settings.y}" name="${side}"><RootBone length="${half}" rotation="${a}" name="${side} upper" id="${ids.upper}"><Bone length="${half}" name="${side} lower" id="${ids.lower}"/></RootBone>${skinnedLimb({ ...ids, angle: a }, length, width, C.limb.color, C.limb.shade)}</Node>`;
+  };
+  return one('legLeft', settings.legLeft) + one('legRight', settings.legRight);
+};
+const drawnHipLegs = () =>
+  C.legs.hips
+    .map(({ name, id, pivot: hip, parts: indexes }) => {
+      const selected = shapes(C.legs.parts).filter((_, i) => indexes.includes(i));
+      return `<Node x="${hip[0] - C.legs.pivot[0]}" y="${hip[1] - C.legs.pivot[1]}" name="${name}" id="${id}">${parts(selected, ...hip)}</Node>`;
+    })
+    .join('');
+const boneArm = (side) => {
+  const { pivot, hand, handParts } = C[side];
+  const total = Math.hypot(hand[0] - pivot[0], hand[1] - pivot[1]);
+  const length = sleeveLength(side);
+  const half = length / 2;
+  const ids = { ...BONE_IDS[side], angle: boneAxisAngle(side) };
+  const held = HELD[side]
+    .map((s) => {
+      const rotation = Number(s.match(/rotation="([^"]+)"/)?.[1] ?? 0);
+      const prop = s.match(/id="(0:\d+)"/)?.[1];
+      const [x, y] = C.limb.propOffsets?.[prop] ?? [0, 0];
+      const [propX, propY] =
+        prop === '0:56' && C.limb.phoneAt && C.handAt?.call
+          ? [
+              (C.limb.phoneAt[0] - C.handAt.call[0]) / (K * content[2]),
+              (C.limb.phoneAt[1] - C.handAt.call[1]) / (K * content[3]),
+            ]
+          : [x, y];
+      return s.replace(
+        /<Node x="[^"]+" y="[^"]+" rotation="[^"]+"/,
+        `<Node x="${+propX.toFixed(3)}" y="${+propY.toFixed(3)}" rotation="${rotation.toFixed(5)}"`,
+      );
+    })
+    .join('');
+  const handDrawing = handParts
+    ? parts(
+        shapes(C[side].parts).filter((_, i) => handParts.includes(i)),
+        ...hand,
+      )
+    : '';
+  // The held things hang from the hand node, which can counter the arm's turn; the drawn hand
+  // and the palm turn with the forearm.
+  const wrist = (total - half).toFixed(3);
+  const at = `x="${wrist}" y="0" rotation="${(-ids.angle).toFixed(5)}"`;
+  const drawn = handDrawing ? `<Node ${at} name="drawn hand">${handDrawing}</Node>` : '';
+  const chain = `<RootBone length="${half.toFixed(3)}" rotation="${ids.angle.toFixed(5)}" name="arm upper" id="${ids.upper}"><Bone length="${half.toFixed(3)}" name="arm lower" id="${ids.lower}"><Node ${at} name="hand" id="${ids.hand}">${held}</Node>${drawn}</Bone></RootBone>`;
+  const { width, color, shade, outline, palm } = C.limb;
+  const angle = boneAngle(side);
+  const skin = skinnedLimb(ids, length, width, color, shade, angle);
+  // The round hand and the contour bend with the arm as strokes of their own: one silhouette,
+  // no line across the wrist, open where the arm leaves the body.
+  const tip = (total + (palm?.size ?? 0) * 0.12) / length;
+  const palmPath = (name, paint, size) =>
+    skinnedPath(ids, length, name, paint, size, angle, 0, 0, tip - 0.001, tip);
+  const hand2 = palm ? palmPath('palm', palm.color, palm.size) : '';
+  const contour = outline
+    ? skinnedPath(
+        ids,
+        length,
+        'contour',
+        outline.color,
+        width + outline.width * 2,
+        angle,
+        0,
+        0,
+        0.2,
+        1,
+      ) + (palm ? palmPath('palm contour', outline.color, palm.size + outline.width * 2) : '')
+    : '';
+  // A drawn hand comes out from under its sleeve.
+  return drawn ? skin + chain : chain + hand2 + skin + contour;
 };
 // The pencil keeps its shape while the arm reaches (it is drawn inside the arm).
 const HELD_SCALE = +(1 / content[3]).toFixed(4);
@@ -238,7 +450,7 @@ const CODE_AT = onRig(
     handAt('armLeft', mean(POSE.codeLeft), POSE.reach),
     handAt('armRight', mean(POSE.codeRight), POSE.reach),
   ),
-  -40,
+  C.limb?.bones ? 20 : -40,
 );
 // Props: what it is doing while it works.
 const PROPS = {
@@ -255,6 +467,12 @@ const PROPS = {
     `<Node name="laptop" id="0:55">${rect(0, -6, 150, 92, 8, fill(NAVY))}${ellipse(0, -6, 16, 16, fill('FF2A2E6B'))}${rect(0, 44, 176, 12, 5, fill('FF2A2E6B'))}</Node>${D.markup.tags}`,
   ),
 };
+const PAPER_IN_BODY = C.limb?.paperBehind
+  ? PROPS.write.replace(
+      /<Node x="[^"]+" y="[^"]+" opacity=/,
+      `<Node x="${((WRITE_AT[0] - content[0]) / content[2] - BODY[0]).toFixed(2)}" y="${((WRITE_AT[1] - content[1]) / content[3] - BODY[1]).toFixed(2)}" scaleX="${(1 / content[2]).toFixed(4)}" scaleY="${(1 / content[3]).toFixed(4)}" opacity=`,
+    )
+  : '';
 
 // ---------- animations ----------
 const EASE = '<CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/>';
@@ -281,7 +499,7 @@ const MOOD_REST = {
   '0:11 x': 0,
   '0:11 y': 0,
   '0:20 scaleY': 1,
-  '0:35 rotation': 0,
+  ...(C.limb?.bones ? {} : { '0:35 rotation': 0 }),
   '0:36 rotation': R(10),
   '0:37 rotation': R(-10),
   '0:40 opacity': 0,
@@ -297,6 +515,22 @@ const MOOD_REST = {
   '0:44 opacity': 0,
   '0:45 opacity': 0,
   '0:45 y': BADGE[1] - RIG[1],
+  ...(C.limb?.bones
+    ? {
+        '0:20 x': BODY[0],
+        '0:20 y': BODY[1],
+        '0:20 rotation': 0,
+        '0:20 scaleX': 1,
+        ...Object.fromEntries(
+          ['0:301', '0:304', ...(HAS_BONE_LEGS ? ['0:311', '0:313'] : [])].map((id) => [
+            `${id} rotation`,
+            0,
+          ]),
+        ),
+      }
+    : {}),
+  ...(C.float ? { '0:35 scaleX': 1, '0:35 scaleY': 1 } : {}),
+  ...Object.fromEntries((C.legs.hips ?? []).map(({ id }) => [`${id} rotation`, 0])),
 };
 const TASK_REST = {
   '0:50 opacity': 0,
@@ -356,6 +590,14 @@ const swing = (d, a, b) => [
   [0, R(a)],
   [d / 2, R(b)],
   [d, R(a)],
+];
+const lagCycle = (keys, duration, lag = 8) => [
+  [0, keys[0][1]],
+  ...keys
+    .slice(1)
+    .filter(([f]) => f < duration)
+    .map(([f, v]) => [Math.min(duration - 1, f + lag), v]),
+  [duration, keys[0][1]],
 ];
 const hold = (deg) => [[0, R(deg)]];
 const on = (id, extra = {}) => ({ [`${id} opacity`]: [[0, 1]], ...extra });
@@ -491,7 +733,15 @@ const MOODS = [
       ],
       '0:10 y': [[0, hx + 60]],
       '0:10 rotation': [[0, R(7)]],
-      '0:11 scaleY': [[0, 0.45]],
+      // Its lids are too heavy: closed, it tries to open them once in a while and cannot.
+      '0:11 scaleY': [
+        [0, 0.1],
+        [110, 0.1],
+        [145, 0.24],
+        [170, 0.2],
+        [205, 0.1],
+        [240, 0.1],
+      ],
       ...on('0:44'),
       ...arms(swing(240, 1, 3), swing(240, -3, -1)),
     },
@@ -527,6 +777,131 @@ const MOODS = [
     },
   ],
 ];
+if (C.limb?.bones) {
+  const elbows = C.limb.elbowMood ?? [
+    [
+      [0, 0.18],
+      [120, 0.3],
+      [240, 0.18],
+    ],
+    [
+      [0, 0.95],
+      [15, 1.4],
+      [30, 0.95],
+      [45, 1.4],
+      [60, 0.95],
+    ],
+    [
+      [0, -0.25],
+      [20, 0.55],
+      [40, -0.25],
+      [60, 0.55],
+      [80, -0.25],
+      [120, -0.25],
+    ],
+    [
+      [0, 0.5],
+      [90, 0.6],
+      [180, 0.5],
+    ],
+    [
+      [0, 0.7],
+      [90, 0.7],
+    ],
+    [
+      [0, 0.05],
+      [45, 0.35],
+      [90, 0.05],
+    ],
+    [
+      [0, 0.04],
+      [120, 0.04],
+      [240, 0.04],
+    ],
+    [
+      [0, 0.6],
+      [150, 0.66],
+      [300, 0.6],
+    ],
+  ];
+  MOODS.forEach((mood, i) => {
+    const [, , duration, tracks] = mood;
+    const right = lagCycle(elbows[i], duration, 8);
+    tracks['0:304 rotation'] = right;
+    tracks['0:301 rotation'] = right.map(([f, v]) => [f, -v]);
+    if (HAS_BONE_LEGS) {
+      tracks['0:311 rotation'] = [
+        [0, i === 4 ? 0.08 : i === 6 ? 0.1 : 0.04],
+        [duration, i === 4 ? 0.08 : i === 6 ? 0.1 : 0.04],
+      ];
+      tracks['0:313 rotation'] = [
+        [0, i === 4 ? -0.08 : 0],
+        [duration, i === 4 ? -0.08 : 0],
+      ];
+    }
+    const lean = i === 1 ? 0.018 : i === 2 ? -0.025 : i === 5 ? -0.02 : 0.012;
+    tracks['0:20 rotation'] = [
+      [0, 0],
+      [duration / 2, lean],
+      [duration, 0],
+    ];
+    tracks['0:20 y'] =
+      i === 1
+        ? [
+            [0, BODY[1]],
+            [18, BODY[1] - 7],
+            [42, BODY[1] + 5],
+            [60, BODY[1]],
+          ]
+        : i === 2
+          ? [
+              [0, BODY[1]],
+              [30, BODY[1] + 7],
+              [70, BODY[1] - 3],
+              [120, BODY[1]],
+            ]
+          : [
+              [0, BODY[1]],
+              [duration / 2, BODY[1] + (i === 5 ? -5 : 3)],
+              [duration, BODY[1]],
+            ];
+  });
+  setTargetPose(MOODS[3][3], 'think', [
+    [0, 0],
+    [90, 0.05],
+    [180, 0],
+  ]);
+}
+if (C.legs.hips) {
+  MOODS.forEach((mood, i) => {
+    const motion = C.legs.hipMotion[i];
+    mood[3][`${C.legs.hips[0].id} rotation`] = motion[0];
+    mood[3][`${C.legs.hips[1].id} rotation`] = motion[1];
+  });
+}
+if (C.float) {
+  MOODS.forEach((mood, i) => {
+    const [, , duration, tracks] = mood;
+    delete tracks['0:35 rotation'];
+    tracks['0:35 scaleX'] = [
+      [0, 1.04],
+      [duration / 2, 0.96],
+      [duration, 1.04],
+    ];
+    tracks['0:35 scaleY'] = [
+      [0, 0.96],
+      [duration / 2, 1.04],
+      [duration, 0.96],
+    ];
+    if (i === 0) {
+      tracks['0:10 y'] = [
+        [0, hx],
+        [duration / 2, hx - 14],
+        [duration, hx],
+      ];
+    }
+  });
+}
 // Task index: 0 none, 1 think, 2 write, 3 search, 4 code, 5 call.
 const TASKS = [
   ['0:70', 'Sin tarea', 60, {}],
@@ -634,6 +1009,48 @@ const TASKS = [
     }),
   ],
 ];
+if (C.limb?.bones) {
+  const tap = (d, by) => [
+    [0, 0],
+    [d / 8, by],
+    [d / 4, 0],
+    [(d * 3) / 8, by],
+    [d / 2, 0],
+    [d, 0],
+  ];
+  setTargetPose(TASKS[1][3], 'think', tap(88, 0.09));
+  TASKS[1][3]['0:304 rotation']?.at(-1).splice(0, 1, TASKS[1][2]);
+  setTargetPose(TASKS[2][3], 'write', tap(120, 0.07));
+  setTargetPose(TASKS[5][3], 'call', tap(56, 0.04));
+  TASKS[5][3]['0:304 rotation']?.at(-1).splice(0, 1, TASKS[5][2]);
+  if (HAND_POSES.write) TASKS[2][3]['0:58 scaleY'] = [[0, HELD_SCALE]];
+  for (const [index, pose] of Object.entries(C.limb.boneTask ?? {})) {
+    if (Number(index) === 1 && HAND_POSES.think) continue;
+    if (Number(index) === 5 && HAND_POSES.call) continue;
+    const tracks = TASKS[Number(index)][3];
+    if (pose.left) tracks['0:301 rotation'] = pose.left;
+    if (pose.right && !SOLVED.has(tracks)) tracks['0:304 rotation'] = pose.right;
+  }
+  TASKS.forEach((task) => {
+    const tracks = task[3];
+    for (const [bone, hand] of [
+      ['0:301', null],
+      ['0:304', '0:305'],
+    ]) {
+      const keys = tracks[`${bone} rotation`];
+      if (keys) {
+        tracks[`${bone} rotation`] = lagCycle(keys, task[2], 6);
+        if (hand) {
+          const shoulder = boneAxisAngle('armRight') + (SOLVED.get(tracks)?.shoulder ?? 0);
+          tracks[`${hand} rotation`] = tracks[`${bone} rotation`].map(([f, v]) => [
+            f,
+            -shoulder - v,
+          ]);
+        }
+      }
+    }
+  });
+}
 // Reaction index: 1 nod, 2 cheer, 3 talk, 4 tool, 5 relief; 6 stretch, 7 look, 8 yawn (pastimes). Each plays once.
 const REACTIONS = [
   ['0:80', 'Quieto', 60, {}],
@@ -670,13 +1087,13 @@ const REACTIONS = [
         [48, 1],
       ]),
       ...arms(
-        [
+        C.poses.cheerReaction?.[0] ?? [
           [0, R(10)],
           [12, R(155)],
           [36, R(155)],
           [48, R(10)],
         ],
-        [
+        C.poses.cheerReaction?.[1] ?? [
           [0, R(-10)],
           [12, R(-155)],
           [36, R(-155)],
@@ -738,6 +1155,178 @@ const REACTIONS = [
 ];
 // Pastimes while it rests: reactions 6, 7 and 8 (pastimes.mjs).
 REACTIONS.push(...pastimes({ R, k, up: POSE.cheer[0], chin: POSE.think[0] }));
+if (C.legs.hips && C.legs.cheer) {
+  for (const [id, keys] of Object.entries(C.legs.cheer)) REACTIONS[2][3][`${id} rotation`] = keys;
+}
+if (C.limb?.bones) {
+  for (const index of [1, 3]) {
+    const tracks = REACTIONS[index][3];
+    delete tracks['0:3 scaleY'];
+    tracks['0:20 scaleY'] =
+      index === 1
+        ? [
+            [0, 1],
+            [12, 0.93],
+            [24, 1.02],
+            [36, 1],
+          ]
+        : [
+            [0, 1],
+            [14, 1.06],
+            [40, 1],
+          ];
+    if (index === 3) {
+      delete tracks['0:3 scaleX'];
+      tracks['0:20 scaleX'] = [
+        [0, 1],
+        [14, 1.06],
+        [40, 1],
+      ];
+    }
+  }
+  for (const index of [4, 5]) {
+    const tracks = REACTIONS[index][3];
+    const rotation = tracks['0:3 rotation'];
+    delete tracks['0:3 rotation'];
+    tracks['0:20 rotation'] = rotation;
+  }
+  const stretch = REACTIONS[6][3];
+  delete stretch['0:3 scaleX'];
+  delete stretch['0:3 scaleY'];
+  stretch['0:20 scaleY'] = [
+    [0, 1],
+    [35, 1.06],
+    [80, 1.06],
+    [120, 1],
+  ];
+  stretch['0:20 scaleX'] = [
+    [0, 1],
+    [35, 0.97],
+    [80, 0.97],
+    [120, 1],
+  ];
+  delete REACTIONS[8][3]['0:3 scaleY'];
+  REACTIONS[8][3]['0:20 scaleY'] = [
+    [0, 1],
+    [45, 1.04],
+    [100, 1.04],
+    [135, 1],
+  ];
+  Object.assign(REACTIONS[2][3], {
+    '0:301 rotation': [
+      [0, -0.2],
+      [12, -0.35],
+      [36, -0.1],
+      [48, -0.2],
+    ],
+    '0:304 rotation': [
+      [0, 0.2],
+      [12, 0.35],
+      [36, 0.1],
+      [48, 0.2],
+    ],
+  });
+  Object.assign(REACTIONS[3][3], {
+    '0:304 rotation': [
+      [0, 0.2],
+      [10, 0.75],
+      [20, 0.5],
+      [30, 0.75],
+      [40, 0.2],
+    ],
+  });
+  Object.assign(REACTIONS[6][3], {
+    '0:301 rotation': [
+      [0, 0],
+      [30, 0],
+      [80, 0],
+      [120, 0],
+    ],
+    '0:304 rotation': [
+      [0, 0],
+      [30, 0],
+      [80, 0],
+      [120, 0],
+    ],
+    '0:20 y': [
+      [0, BODY[1]],
+      [35, BODY[1] - 8],
+      [80, BODY[1]],
+      [120, BODY[1]],
+    ],
+  });
+  Object.assign(REACTIONS[8][3], {
+    '0:37 rotation': [
+      [0, R(-10)],
+      [25, R(80)],
+      [100, R(80)],
+      [130, R(-10)],
+    ],
+    '0:304 rotation': [
+      [0, 0.6],
+      [25, 0.6],
+      [100, 0.6],
+      [140, 0.6],
+    ],
+    '0:305 rotation': [
+      [0, -boneAxisAngle('armRight') - 0.6],
+      [25, -boneAxisAngle('armRight') - 0.6],
+      [100, -boneAxisAngle('armRight') - 0.6],
+      [140, -boneAxisAngle('armRight') - 0.6],
+    ],
+  });
+  for (const index of [2, 3, 8]) {
+    const [, , duration, tracks] = REACTIONS[index];
+    for (const bone of ['0:301', '0:304']) {
+      const keys = tracks[`${bone} rotation`];
+      if (keys) tracks[`${bone} rotation`] = lagCycle(keys, duration, 6);
+    }
+    if (tracks['0:304 rotation'] && tracks['0:305 rotation']) {
+      const shoulder = boneAxisAngle('armRight');
+      tracks['0:305 rotation'] = tracks['0:304 rotation'].map(([f, v]) => [f, -shoulder - v]);
+    }
+  }
+  for (const [index, tracks] of Object.entries(C.limb.boneReaction ?? {})) {
+    Object.assign(REACTIONS[Number(index)][3], tracks);
+  }
+  if (HAND_POSES.yawn) {
+    const { shoulder, elbow } = HAND_POSES.yawn;
+    const there = (from, to) => [
+      [0, from],
+      [28, to],
+      [100, to],
+      [134, from],
+    ];
+    REACTIONS[8][3]['0:37 rotation'] = there(R(-10), +shoulder.toFixed(4));
+    REACTIONS[8][3]['0:304 rotation'] = there(0.05, +elbow.toFixed(4));
+  }
+  if (C.float) {
+    const base = C.shadow.pivot[1];
+    const lift = (dy) => +(base + dy / (K * content[3])).toFixed(3);
+    REACTIONS[2][3]['0:35 y'] = [
+      [0, base],
+      [16, lift(46)],
+      [32, base],
+      [40, lift(10)],
+      [48, base],
+    ];
+  }
+  if (HAS_BONE_LEGS)
+    Object.assign(REACTIONS[2][3], {
+      '0:311 rotation': [
+        [0, 0],
+        [12, -0.14],
+        [36, -0.1],
+        [48, 0],
+      ],
+      '0:313 rotation': [
+        [0, 0],
+        [12, 0.14],
+        [36, 0.1],
+        [48, 0],
+      ],
+    });
+}
 
 const when = (path, value) =>
   `<TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:100-${path}" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="${value}"/></TransitionViewModelCondition>`;
@@ -784,7 +1373,8 @@ const steady = (tracks) => {
   return {
     ...tracks,
     '0:36 rotation': arm('0:36 rotation'),
-    '0:37 rotation': arm('0:37 rotation'),
+    // A hand placed on the face goes with it.
+    '0:37 rotation': SOLVED.has(tracks) ? tracks['0:37 rotation'] : arm('0:37 rotation'),
   };
 };
 const pivot = ([x, y]) => `x="${x}" y="${y}"`;
@@ -795,12 +1385,20 @@ const armsAt = ([
   px,
   py,
 ]) => `<Node x="${C.armRight.pivot[0] - px}" y="${C.armRight.pivot[1] - py}" name="armRight" id="0:37">
-${HELD.armRight.join('\n')}
-${C.limb ? limb('armRight') : parts(shapes(C.armRight.parts), ...C.armRight.pivot)}
+${
+  C.limb?.bones
+    ? boneArm('armRight')
+    : `${HELD.armRight.join('\n')}
+${C.limb ? limb('armRight') : parts(shapes(C.armRight.parts), ...C.armRight.pivot)}`
+}
 </Node>
 <Node x="${C.armLeft.pivot[0] - px}" y="${C.armLeft.pivot[1] - py}" name="armLeft" id="0:36">
-${HELD.armLeft.join('\n')}
-${C.limb ? limb('armLeft') : parts(shapes(C.armLeft.parts), ...C.armLeft.pivot)}
+${
+  C.limb?.bones
+    ? boneArm('armLeft')
+    : `${HELD.armLeft.join('\n')}
+${C.limb ? limb('armLeft') : parts(shapes(C.armLeft.parts), ...C.armLeft.pivot)}`
+}
 </Node>`;
 // Arms drawn here, like Compa's, instead of cut out of the drawing: a rounded limb from inside
 // the shoulder to the hand, so it stays joined to the body at any angle (C.limb). At rest it
@@ -844,26 +1442,31 @@ const out = `<Rive version="1" kind="fragment">
 <Artboard defaultStateMachineId="0:90" viewModelId="0:100" width="500" height="500" name="${C.name}" id="0:1">
 <Node x="${RIG[0]}" y="${RIG[1]}" scaleX="${K}" scaleY="${K}" name="rig" id="0:3">
 ${Object.values(SIGNALS).join('\n')}
-${Object.values(PROPS).join('\n')}
+${Object.values(PROPS)
+  .filter((_prop, i) => !(C.limb?.paperBehind && i === 0))
+  .join('\n')}
 <Node x="${content[0] - RIG[0]}" y="${content[1] - RIG[1]}" scaleX="${content[2]}" scaleY="${content[3]}" name="Content">
 ${(C.front ?? []).map((name) => parts(groups[name], 0, 0)).join('\n')}
 <Node ${pivot(BODY)} name="bodyGroup" id="0:20">
-${ARMS_ON === 'body' ? armsAt(BODY) + patches(BODY) : ''}
+${ARMS_ON === 'body' ? armsAt(BODY) + patches(BODY) : ''}${C.limb?.paperBehind ? `\n${PAPER_IN_BODY}` : ''}
 <Node ${pivot(HEAD)} name="headGroup" id="0:10">
-${ARMS_ON === 'head' ? armsAt(C.head.pivot) + patches(C.head.pivot) : ''}
+${ARMS_ON === 'head' && !C.limb?.bones ? armsAt(C.head.pivot) + patches(C.head.pivot) : ''}
 <Node name="eyesAt" ${pivot([EYES[0] - C.head.pivot[0], EYES[1] - C.head.pivot[1]])}>
 <Node name="eyes" x="0" y="0" id="0:11">
 ${parts(groups[C.eyes], ...EYES, ['0:12', '0:13'])}
 </Node>
 </Node>
-${parts(shapes(C.head.parts), ...C.head.pivot)}
+${ARMS_ON === 'head' && C.limb?.bones ? `${armsAt(C.head.pivot)}\n${patches(C.head.pivot)}` : ''}${parts(shapes(C.head.parts), ...C.head.pivot)}
 </Node>
 ${parts(shapes(C.body.parts), ...BODY)}
 </Node>
-<Node ${pivot(C.legs.pivot)} name="legsGroup" id="0:35">
-${parts(shapes(C.legs.parts), ...C.legs.pivot)}
+<Node ${pivot(C.float ? C.shadow.pivot : C.legs.pivot)} name="legsGroup" id="0:35">
+${C.limb?.bones && C.limb.boneLegs !== false ? boneLegs() : C.legs.hips ? drawnHipLegs() : C.float ? parts(shapes(C.shadow.parts), ...C.shadow.pivot) : parts(shapes(C.legs.parts), ...C.legs.pivot)}
 </Node>
-${(C.back ?? []).map((name) => parts(groups[name], 0, 0)).join('\n')}
+${(C.back ?? [])
+  .filter((_name) => !C.float)
+  .map((name) => parts(groups[name], 0, 0))
+  .join('\n')}
 </Node>
 </Node>
 <StateMachine name="Glimo" id="0:90">

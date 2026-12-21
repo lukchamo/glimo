@@ -3324,9 +3324,14 @@
                     </KeyFrameDouble>
                 </KeyedProperty>
                 <KeyedProperty property="scaleY" id="0:1938">
-                    <KeyFrameDouble value="0.44999999" interpolationType="cubic" id="0:1939">
+                    <KeyFrameDouble value="0.1" interpolationType="cubic" id="0:1939">
                         <CubicEaseInterpolator id="0:1940"/>
                     </KeyFrameDouble>
+                    <KeyFrameDouble frame="110" value="0.1" interpolationType="cubic"><CubicEaseInterpolator/></KeyFrameDouble>
+                    <KeyFrameDouble frame="145" value="0.24" interpolationType="cubic"><CubicEaseInterpolator/></KeyFrameDouble>
+                    <KeyFrameDouble frame="170" value="0.2" interpolationType="cubic"><CubicEaseInterpolator/></KeyFrameDouble>
+                    <KeyFrameDouble frame="205" value="0.1" interpolationType="cubic"><CubicEaseInterpolator/></KeyFrameDouble>
+                    <KeyFrameDouble frame="240" value="0.1" interpolationType="cubic"><CubicEaseInterpolator/></KeyFrameDouble>
                 </KeyedProperty>
                 <KeyedProperty property="x" id="0:1941">
                     <KeyFrameDouble interpolationType="cubic" id="0:1942">

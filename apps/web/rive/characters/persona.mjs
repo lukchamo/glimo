@@ -19,19 +19,22 @@ export default {
   armOffset: [-10, 10],
   rig: [250, 470],
   k: 0.86,
-  badge: [400, 70],
+  badge: [448, 52],
   thinkDots: [384, 90],
   // Standing, it holds the notebook and the laptop at its chest, arms reaching forward, and
   // when blocked or asleep its arms hang by its sides: never hands together low.
   poses: {
+    think: [70, 70],
     reach: 0.5,
-    writeLeft: -35,
+    call: -125,
+    writeLeft: -22,
     write: [24, 32],
     codeLeft: [-33, -38],
     codeRight: [30, 25],
     blocked: [12, -12],
     sleeping: [10, -10],
   },
+  handAt: { think: [250, 224], yawn: [240, 200], call: [318, 200], write: [290, 320] },
   // The head never turns on its own: it moves with the body, so the neck never opens.
   headTurn: 0,
   // The sides of the hoodie the drawn arms covered: a small round armpit, the cloth a little
@@ -202,5 +205,157 @@ export default {
   ],
 
   // Sleeves drawn by the builder, with a cuff and a hand.
-  limb: { width: 230, color: 'FFFE8956', shade: 'FFD8693B', sleeve: 0.82 },
+  limb: {
+    width: 230,
+    color: 'FFFE8956',
+    shade: 'FFD8693B',
+    sleeve: 0.87,
+    bones: true,
+    boneLegs: false,
+    propOffsets: { '0:56': [90, -20] },
+    paperBehind: true,
+    smooth: true,
+    phoneOutline: { color: 'FFFFE6D9', width: 3 },
+    pencilFlip: true,
+    pencilOutline: { color: 'FF15173A', width: 3 },
+    phoneAt: [312, 178],
+    elbowMood: [
+      [
+        [0, 0.08],
+        [120, 0.1],
+        [240, 0.08],
+      ],
+      [
+        [0, 0.42],
+        [15, 0.72],
+        [30, 0.42],
+        [45, 0.72],
+        [60, 0.42],
+      ],
+      [
+        [0, -0.18],
+        [20, 0.38],
+        [40, -0.18],
+        [60, 0.38],
+        [80, -0.18],
+        [120, -0.18],
+      ],
+      [
+        [0, 0.28],
+        [90, 0.35],
+        [180, 0.28],
+      ],
+      [
+        [0, 0.48],
+        [90, 0.48],
+      ],
+      [
+        [0, 0.03],
+        [45, 0.18],
+        [90, 0.03],
+      ],
+      [
+        [0, 0.02],
+        [120, 0.02],
+        [240, 0.02],
+      ],
+      [
+        [0, 0.32],
+        [150, 0.38],
+        [300, 0.32],
+      ],
+    ],
+    boneTask: {
+      1: {
+        right: [
+          [0, 0.95],
+          [45, 1.05],
+          [90, 0.95],
+        ],
+      },
+      2: {
+        left: [
+          [0, -0.46],
+          [40, -0.58],
+          [80, -0.46],
+          [120, -0.46],
+        ],
+        right: [
+          [0, 0.46],
+          [40, 0.58],
+          [80, 0.46],
+          [120, 0.46],
+        ],
+      },
+      3: {
+        right: [
+          [0, 0.5],
+          [60, 0.4],
+          [120, 0.5],
+        ],
+      },
+      4: {
+        left: [
+          [0, -0.35],
+          [15, -0.48],
+          [30, -0.35],
+          [45, -0.48],
+          [60, -0.35],
+        ],
+        right: [
+          [0, 0.35],
+          [15, 0.48],
+          [30, 0.35],
+          [45, 0.48],
+          [60, 0.35],
+        ],
+      },
+      5: {
+        right: [
+          [0, 0.03],
+          [30, 0.08],
+          [60, 0.03],
+        ],
+      },
+    },
+    boneReaction: {
+      2: {
+        '0:301 rotation': [
+          [0, -0.16],
+          [12, -0.28],
+          [36, -0.1],
+          [48, -0.16],
+        ],
+        '0:304 rotation': [
+          [0, 0.16],
+          [12, 0.28],
+          [36, 0.1],
+          [48, 0.16],
+        ],
+      },
+      3: {
+        '0:304 rotation': [
+          [0, 0.12],
+          [10, 0.38],
+          [20, 0.25],
+          [30, 0.38],
+          [40, 0.12],
+        ],
+      },
+      8: {
+        '0:37 rotation': [
+          [0, -0.1745],
+          [25, 1.1345],
+          [100, 1.1345],
+          [130, -0.1745],
+        ],
+        '0:304 rotation': [
+          [0, 0.4],
+          [31, 0.4],
+          [106, 0.4],
+          [140, 0.4],
+        ],
+      },
+    },
+  },
 };
